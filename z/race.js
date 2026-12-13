@@ -4,12 +4,23 @@ export const clock=seconds=>{
  const t=Math.floor(seconds*1000)
  return String(Math.floor(t/60000)).padStart(2,'0')+':'+String(Math.floor(t/1000)%60).padStart(2,'0')+'.'+String(t%1000).padStart(3,'0')
 }
+// Fractions of the tuned car's top speed at the rev limiter. Sixth has
+// enough headroom for full boost. All speeds in the simulation are m/s.
+const ratios=[0,.265,.445,.625,.805,.995,1.21]
+const idle=850,shiftRPM=7350,limitRPM=8000
+function approach(value,target,rate,dt){
+ return value+(target-value)*(1-Math.exp(-rate*dt))
+}
 export class Race {
- constructor(course,spec){
+ constructor(course,spec,options={}){
   const rng=rand(course.id*2309+88)
   this.course=course;this.spec=spec;this.at=createRoad(course)
   this.t=0;this.p=0;this.x=course.bonus?0:-1.65;this.speed=0;this.lateral=0;this.wheel=0
   this.tank=spec.boost;this.boosting=false;this.cool=0;this.crash=0;this.slip=0;this.taken=0
+  this.manual=!!options.manual;this.gear=1;this.rpm=idle;this.shiftTime=0
+  this.sensitivity=clamp((Number(options.sensitivity)||100)/100,.5,1.5)
+  this.caps=ratios.map(f=>f*spec.top/3.6)
+  this.gas=0;this.braking=0
   this.ai=course.bonus?[]:[0,1,2].map((i)=>({
    id:Math.floor(rng()*256),p:7.5*(i+1),x:i===1?-1.85:1.85,v:0,lane:i===1?-2.3:2.3,
    pace:47+course.level*4.4+i*2.55+rng()*1.7,phase:rng()*6,acc:6.7+course.level*.43+i*.39
@@ -18,28 +29,63 @@ export class Race {
  }
  get rank(){return 1+this.ai.filter(a=>a.p>this.p).length}
  get done(){return this.p>=this.course.length}
+ get upCue(){return this.gear<6&&this.rpm>=6900&&this.shiftTime===0}
+ get downCue(){return this.gear>1&&this.rpm<3400&&this.shiftTime===0}
+ setManual(manual){
+  this.manual=!!manual
+  if(!this.manual){
+    let gear=1
+    while(gear<6&&this.speed>this.caps[gear]*shiftRPM/limitRPM)gear++
+    if(this.gear!==gear){this.gear=gear;this.shiftTime=.115}
+  }
+ }
+ shift(direction){
+  if(this.done||this.shiftTime>0||Math.abs(direction)!==1)return false
+  const next=this.gear+direction
+  if(next<1||next>6||this.speed>this.caps[next]*.99)return false
+  this.gear=next;this.shiftTime=.115
+  return true
+ }
  step(dt,{left,right,gas,brake,boost}){
   if(this.done)return
   const c=this.course, s=this.spec, r=this.at(this.p)
   this.t+=dt;this.crash=Math.max(0,this.crash-dt);this.cool=Math.max(0,this.cool-dt)
-  this.wheel+=((+!!right-Number(!!left))-this.wheel)*Math.min(1,dt*11)
-  const canBoost=boost&&!brake&&this.tank>0&&this.speed>3&&this.cool<=0
+  const v=this.speed,target=s.top/3.6
+  const fast=clamp((v-15)/56,0,1),dir=Number(!!right)-Number(!!left)
+  const rate=dir===0?24:this.wheel*dir<0?20:(14-5*fast)*Math.sqrt(this.sensitivity)
+  this.wheel=approach(this.wheel,dir,rate,dt)
+  this.shiftTime=Math.max(0,this.shiftTime-dt)
+  if(!this.manual&&!this.shiftTime){
+    // Separate up/down thresholds prevent hunting near a shift point.
+    if(this.gear<6&&!brake&&v>=this.caps[this.gear]*shiftRPM/limitRPM)this.shift(1)
+    else if(this.gear>1&&v<this.caps[this.gear-1]*.725)this.shift(-1)
+  }
+  const cap=this.caps[this.gear], rev=v/cap
+  const canBoost=gas&&boost&&!brake&&this.tank>0&&v>3&&this.cool<=0&&rev<.999&&!this.shiftTime
   this.boosting=!!canBoost
   if(canBoost){this.tank=Math.max(0,this.tank-dt);if(!this.tank)this.cool=2}
   else this.tank=Math.min(s.boost,this.tank+dt*((brake?.55:.14)+s.recharge))
-  const throttle=gas||canBoost
-  const target=s.top/3.6, v=this.speed
-  let a=brake?-19-s.grip*.48-s.brakes:throttle?(s.acc+s.launch*Math.max(0,1-v/28))*(1-(.72-s.drag)*(v/target)**2):-2.85-v*.028
-  if(canBoost)a+=16+s.jet
+  this.gas=gas&&!brake?approach(this.gas,1,19,dt):0
+  this.braking=approach(this.braking,brake?1:0,brake?19:30,dt)
+  const torque=this.gear===1?1:.26+.74*clamp((rev-.12)/.50,0,1)
+  const power=(s.acc+s.launch*Math.max(0,1-v/28))*(1-(.72-s.drag)*(v/target)**2)
+  const coast=2.5+v*.028+rev*1.2
+  let a=(this.shiftTime?0:this.gas*power*torque)-(1-this.gas)*coast
+  a-=this.braking*(18+s.grip*.46+s.brakes)
+  if(canBoost)a+=(16+s.jet)*torque
   if(!canBoost&&v>target)a=Math.min(a,-9)
   const grip=c.wet?s.grip*.94+s.wetGrip:s.grip
   const load=r.curve*v*v, over=Math.max(0,Math.abs(load)-1.87*grip)
   a-=r.slope*7+over*.28+Math.abs(this.wheel)*Math.min(2,v*.033)
-  this.speed=clamp(v+dt*a,0,Math.max(v,target*(canBoost?1.21:1)))
+  this.speed=clamp(v+dt*a,0,Math.min(cap,Math.max(v,target*(canBoost?1.21:1))))
   this.slip=clamp((over*.045+Math.abs(this.wheel)*v*.011+(brake?.32:0))-.28,0,1)
-  const steer=this.wheel*(7+grip*.31+s.agility)*Math.min(1,v/16)
-  const drift=-load*1.4/grip
-  this.lateral+=(steer+drift-this.lateral-this.x*.15)*Math.min(1,dt*grip*.94)
+  // Ease into a short tap. Sustained input retains authority through bends.
+  const steer=this.wheel*(7+grip*.31+s.agility)*(.99-.13*fast)*(.36+.64*this.sensitivity)
+  const drift=-7.8*Math.tanh(load*1.30/(7.8*grip))
+  const aim=(steer-this.x*.14)*Math.min(1,v/14)+drift
+  const response=dir===0?16:dir*this.lateral<0?14:grip*1.17
+  this.lateral=approach(this.lateral,aim,response,dt)
+  if(this.speed<.1)this.lateral=0
   this.x+=this.lateral*dt
   if(Math.abs(this.x)>5.12){
     this.x=Math.sign(this.x)*5.11
@@ -62,6 +108,10 @@ export class Race {
      this.lateral=dir*3.3
    }
   }
+  // Simulated clutch slip at launch, then a fixed relationship to wheel speed.
+  const launch=idle+this.gas*1620*Math.max(0,1-this.speed/10)
+  const coupled=clamp(this.speed/cap*limitRPM,launch,limitRPM)
+  this.rpm=approach(this.rpm,coupled,this.shiftTime?24:32,dt)
   for(const coin of this.coins)if(!coin.got&&Math.abs(coin.p-this.p)<1.85&&Math.abs(coin.x-this.x)<1.85){
     coin.got=true;this.taken++;this.tank=Math.min(s.boost,this.tank+.5)
   }

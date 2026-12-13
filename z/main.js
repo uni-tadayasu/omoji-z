@@ -1,6 +1,7 @@
 import {cars,carAt,courses,paints,paintNames,times,stats,fresh,cost,tune,ascend,upgrades,attributes,courseMap} from './data.js'
-import {Race,clock} from './race.js'
-import {Sound,tracks} from './audio.js'
+import {Race,clock} from './race.js?v=510'
+import {cockpit,mountDial} from './instruments.js?v=510'
+import {Sound,tracks} from './audio.js?v=510'
 import {icon} from './icons.js'
 const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s)
 const menu=$('#menu'),pages=$('#pages'),track=$('#track'),pop=$('#pop'),toast=$('#toast'),sound=new Sound()
@@ -8,9 +9,14 @@ const num=n=>n.toLocaleString('en-US'), pad=(n,d=2)=>String(n).padStart(d,'0')
 const safe=s=>String(s).replace(/[&<>"']/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[k]))
 const KEY='omoji.z.v5',SPECIAL='omoji.z.local'
 let profile={name:'DRIVER 01',z:50000,xp:0,car:0,course:0,garage:{0:fresh()},records:{},races:0,wins:0,earn:0,network:0,
- opt:{bgm:0,engine:0,music:.36,fx:.55,auto:true,quality:1,mute:false}},key
-try{Object.assign(profile,JSON.parse(localStorage.getItem(KEY)));key=localStorage.getItem(SPECIAL)}catch{}
+ opt:{bgm:0,engine:0,music:.36,fx:.55,quality:1,mute:false,manual:false,sensitivity:100}},key
+try{
+ const saved=JSON.parse(localStorage.getItem(KEY))
+ if(saved)profile={...profile,...saved,opt:{...profile.opt,...saved.opt}}
+ key=localStorage.getItem(SPECIAL)
+}catch{}
 const P=profile,O=P.opt
+delete O.auto // Retire the automatic throttle flag from older profiles.
 if(!key){delete P.garage[256];if(P.car===256)P.car=0}
 else P.garage[256]??=fresh()
 const build=(id=P.car)=>P.garage[id]||fresh()
@@ -58,6 +64,7 @@ function modal(head,content,closable=true){
  if(pop.contains(toast))document.body.append(toast)
  pop.innerHTML=`<div class="bet"><h2>${head}</h2>${closable?button('close',icon('close'),'square" aria-label="閉じる'):''}</div>`+content
  if(!pop.open)pop.showModal()
+ pop.scrollTop=0
 }
 function clearView(){serial++;display?.dispose();display=null}
 function home(){
@@ -71,15 +78,20 @@ function page(name,title,eng,body){
  closePop();clearView();layer=name;menu.hidden=true;pages.hidden=false
  pages.innerHTML=`<div class="bar">${button('home',icon('back'),'square" aria-label="戻る')}<h2>${title}<small>${eng}</small></h2><span class="money"><i class="coin">Z</i><b data-money>${num(P.z)}</b></span></div>`+body
 }
+function drivingOptions(){
+ return `<label class="line">変速方式<select data-set="manual" aria-label="変速方式"><option value="0" ${O.manual?'':'selected'}>AT オートマ</option><option value="1" ${O.manual?'selected':''}>MT マニュアル</option></select></label>
+ <label class="line steer-setting"><span>ハンドル感度 <output id="sense">${O.sensitivity}%</output></span><input aria-label="ハンドル感度" type="range" data-set="sensitivity" min="50" max="150" step="5" value="${O.sensitivity}"></label>`
+}
 function settings(){
  const choice=(k,list)=>`<select data-set="${k}" aria-label="${k}">${list.map((n,i)=>`<option value="${i}" ${+O[k]===i?'selected':''}>${n}</option>`).join('')}</select>`
  const volume=k=>`<input data-set="${k}" type="range" value="${O[k]}" min="0" max="1" step=".01">`
- modal('設定',`<label class="line">画質 ${choice('quality',['軽量','標準','高精細','2D 軽量'])}</label>
- <label class="line">アクセル ${choice('auto',['手動','自動'])}</label>
+ modal('設定',`${drivingOptions()}
+ <label class="line">画質 ${choice('quality',['軽量','標準','高精細','2D 軽量'])}</label>
  <label class="line">BGM ${choice('bgm',tracks)}</label>
  <label class="line">エンジン音 ${choice('engine',['直列6気筒','V8'])}</label>
  <label class="line">音楽 ${volume('music')}</label>
  <label class="line">効果音 ${volume('fx')}</label>
+ <p class="sound-note">スマホではメディア音量を上げてください。対応端末ではマナーモード中も再生します。</p>
  <div class="actions">${button('sync','端末連携')}${button('help','遊び方')}${!key?button('admin',icon('lock')+' 運営認証'):''}${button('close','完了','primary')}</div>`)
 }
 function showProfile(){
@@ -91,8 +103,12 @@ function showProfile(){
  <div class="actions"><button class="primary">保存</button></div></form>`)
 }
 function help(){
- modal('遊び方',`<h3>走行操作</h3><p>左右キーまたは A / D でハンドル操作。下キーまたは S でブレーキ。スペースを長押しするとブーストします。手動アクセルは上キーまたは W です。スマホでは画面下のボタンを押し続けます。</p>
- <p>初期設定は自動アクセルです。ブーストは走行中に回復します。ソロ走行は Esc または一時停止ボタンで中断できます。</p>
+ modal('遊び方',`<h3>走行操作</h3><p>GAS ボタン、上キー、W のいずれかを押している間だけ加速します。離すと惰性で減速します。左右キーまたは A / D でハンドル操作、下キーまたは S でブレーキです。</p>
+ <p>加速しながら BOOST またはスペースを押すとブーストします。ブーストは走行中に回復します。ソロ走行は Esc または一時停止ボタンで中断できます。</p>
+ <h3>オートマとマニュアル</h3>
+ <p>変速方式は設定か走行中のメーター内の AT / MT、または M キーで変更します。初期設定の AT は自動で変速します。</p>
+ <p>MT は6速です。E または ＋ で1段上げ、Q または − で1段下げます。メーターに出る矢印が変速の目安です。回転数が高すぎるときは、減速してからギアを下げてください。</p>
+ <p>ハンドル感度は100%が標準です。小さくすると細かな修正、大きくすると素早い切り返しがしやすくなります。ソロでは一時停止中も調整できます。</p>
  <h3>コースと報酬</h3><p>通常レースは4台で順位を競います。コース選択でボーナスに切り替えると、集めたZに応じて報酬が増えます。オンラインでは部屋コードを共有して2〜4人で対戦できます。</p>
  <h3>マシンの育成</h3><p>レースで貯めたZで車を購入・強化できます。全32項目がLv.16になるたびに限界突破が可能です。性能を引き継ぎ、☆5まで成長します。</p><div class="actions">${button('close','閉じる','primary')}</div>`)
 }
@@ -120,13 +136,13 @@ paintHome()
 async function makeView(el,id,paint,race){
  const q=O.quality
  if(q===3&&id!==256){
-   const m=await import('./compat.js')
+   const m=await import('./compat.js?v=510')
    const canvas=document.createElement('canvas')
    el.replaceChildren(canvas)
    const scene=race?m.compatRace(canvas,race,id,paint):m.compatPreview(canvas,id,paint)
    scene.render();return scene
  }
- const mod=await import('./view.js')
+ const mod=await import('./view.js?v=510')
  return mod.view(el,id,paint,key,q===3?1:q,race)
 }
 function catalog(){
@@ -220,7 +236,7 @@ function networkEvent(e){
    modal('オンライン対戦',`<div class="roomCode"><small>ROOM CODE</small><em>${safe(e.code)}</em>${button('copy','コピー')}</div><div class="line">${courses[e.course].name}<b>${e.players.length} / 4</b></div>
    ${e.players.map(p=>`<div class="line"><b>${safe(p.name)} ${p.id===e.self?'（自分）':''}</b><span>${p.id==='0'?'<small class="gold">HOST　</small>':''}${p.id===e.self?getCar().name:cars[p.car].name}</span></div>`).join('')}
    <p>${host?'部屋コードを参加者に伝えてください。':e.local?'同じブラウザの別タブから参加中です。記録と報酬はホスト側で保存します。':'ホストのスタートを待っています。'}</p><div class="actions">${button('home','退出')+ (host?button('go','レース開始','primary',e.players.length<2):'')}</div>`,false)
-   import('./view.js').catch(()=>{})
+   import('./view.js?v=510').catch(()=>{})
  }else if(e.type==='start'){match=e;startRace(e)}
  else if(e.type==='result'){onlineEnd(e.results)}
  else if(active?.online){
@@ -232,23 +248,43 @@ function networkEvent(e){
 }
 
 let frame=0,active=null,paused=false,prev=0,goAt=0,pauseAt=0,counter=null,keys={},touches=new Map()
+let renderDial=null
+const steerUntil={left:0,right:0}
+function turnPulse(k){
+ if(k!=='left'&&k!=='right')return
+ steerUntil[k]=performance.now()+56
+ steerUntil[k==='left'?'right':'left']=0
+}
+function changeMode(){
+ if(!playing||pop.open||!active)return
+ O.manual=!O.manual;active.setManual(O.manual);renderDial(active);save()
+}
+function changeGear(step){
+ if(!playing||!active?.manual||paused||pop.open||performance.now()<goAt)return
+ if(active.shift(step))renderDial(active)
+ else if(step<0&&active.gear>1&&active.shiftTime===0){
+   const btn=$('[data-shift="-1"]')
+   btn.classList.add('blocked')
+   setTimeout(()=>btn.classList.remove('blocked'),320)
+ }
+}
 const mapped={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'gas',ArrowDown:'brake',KeyA:'left',KeyD:'right',KeyW:'gas',KeyS:'brake',Space:'boost',ShiftLeft:'boost'}
-function resetKeys(){keys={};touches.clear();$$('[data-drive]').forEach(el=>el.classList.remove('pressed'))}
-function stopRace(){playing=false;paused=false;active=null;resetKeys();cancelAnimationFrame(frame);sound.park()}
+function resetKeys(){keys={};steerUntil.left=steerUntil.right=0;touches.clear();$$('[data-drive]').forEach(el=>el.classList.remove('pressed'))}
+function stopRace(){renderDial=null;playing=false;paused=false;active=null;resetKeys();cancelAnimationFrame(frame);sound.park()}
 function stopMenu(){
  if(!playing||!display||paused)return
  if(active.online){
-   modal('対戦から退出',`<p>オンライン対戦中は時間が進みます。${match.self==='0'?'ホストが退出すると部屋も終了します。':''}</p><div class="actions">${button('close','戻る')}${button('home','退出する','danger')}</div>`)
+   resetKeys();modal('対戦から退出',`<p>オンライン対戦中は時間が進みます。${match.self==='0'?'ホストが退出すると部屋も終了します。':''}</p><div class="actions">${button('close','戻る')}${button('home','退出する','danger')}</div>`)
    return
  }
  paused=true;pauseAt=performance.now();cancelAnimationFrame(frame);sound.park();resetKeys()
- modal('一時停止',`<p>${active.course.name}　／　${getCar().name}</p><div class="actions">${button('resume','再開','primary')}${button('race','リトライ')}${button('home','ホームへ')}</div>`,false)
+ modal('一時停止',`<p>${active.course.name}　／　${getCar().name}</p>${drivingOptions()}<div class="actions">${button('resume','再開','primary')}${button('race','リトライ')}${button('home','ホームへ')}</div>`,false)
 }
 function resume(){if(!paused)return;closePop();paused=false;prev=performance.now();goAt+=prev-pauseAt;frame=requestAnimationFrame(loop)}
 function drive(k,txt){return `<button data-drive="${k}" aria-label="${({left:'左',right:'右',brake:'ブレーキ',gas:'アクセル',boost:'ブースト'})[k]}">${txt}</button>`}
 async function startRace(net=null){
  clearView();stopRace();closePop()
- const c=courses[net?net.course:P.course], r=active=new Race(c,stats(getCar(),build()))
+ const c=courses[net?net.course:P.course], r=active=new Race(c,stats(getCar(),build()),O)
  if(net){
    r.online=true
    const spot=i=>(i-(net.players.length-1)/2)*2.65
@@ -262,13 +298,16 @@ async function startRace(net=null){
  <div class="distance"><div class="bet"><strong>${c.name}</strong><span id="progress"></span></div>${meter(0)}</div>
  <div class="timing"><small>TIME</small><em>00:00.000</em></div>${button('pause',icon(net?'close':'pause'),'square" aria-label="'+(net?'退出':'一時停止'))}</div>
  <div class="trackMap">${route(c,true)}</div>
- <div class="bottomHud"><div class="speed"><em id="kmh">0</em><i>km/h</i></div><div class="tank"><small>BOOST</small>${meter(100)}</div></div>
+ ${cockpit()}
  <div id="counter">LOADING</div>
+ <div id="launchHint" hidden><b>GAS</b><span>↑ / W</span> 長押しで加速</div>
+ <div class="paddles"><button data-shift="-1" aria-label="シフトダウン">−</button><button data-shift="1" aria-label="シフトアップ">＋</button></div>
  <div class="controls"><div>${drive('left',icon('next'))}${drive('right',icon('next'))}</div>
- <div>${drive('brake','BRAKE')}${O.auto?'':drive('gas','GAS')}${drive('boost','BOOST')}</div></div>
- <div class="tip">${c.bonus?'路上のZを集めよう　':''}${O.auto?'自動アクセル':'↑ アクセル'}　← → 操作　↓ ブレーキ　SPACE ブースト</div>
+ <div>${drive('brake','BRAKE')}${drive('gas','GAS')}${drive('boost','BOOST')}</div></div>
+ <div class="tip">${c.bonus?'路上のZを集めよう　':''}↑ / W 長押しで加速　← → 操作　↓ ブレーキ　SPACE ブースト<br><span class="keyhint">M 変速方式　<span class="mt-keys">Q シフトダウン　E シフトアップ</span></span></div>
  </div>`
  const host=$('.scene'),seq=serial
+ renderDial=mountDial(track)
  hud(r)
  try{
    const d=await makeView(host,P.car,paints[build().color],r)
@@ -287,8 +326,8 @@ function hud(r){
  $('#progress').textContent=(r.p/1000).toFixed(2)+' / '+distance(c)
  $('.distance i').style.width=ratio*100+'%'
  $('.timing em').textContent=clock(r.t)
- $('#kmh').textContent=Math.round(r.speed*3.6)
- $('.tank i').style.width=r.tank/r.spec.boost*100+'%'
+ $('#launchHint').hidden=r.t<.6||r.p>0
+ renderDial(r)
  const pt=historyMap.get(c.id)[Math.floor(ratio*120)]
  $('#mapCar').setAttribute('cx',pt[0]);$('#mapCar').setAttribute('cy',pt[1])
  track.classList.toggle('boosting',r.boosting)
@@ -304,8 +343,13 @@ function loop(now){
    if(label&&until<=3.99)sound.beep(label==='GO!')
  }
  if(until<=0){
-   const held=k=>Object.keys(keys).some(code=>keys[code]&&mapped[code]===k)||[...touches.values()].includes(k)
-   const input={left:held('left'),right:held('right'),brake:held('brake'),gas:O.auto||held('gas'),boost:held('boost')}
+   const held=k=>{
+     if(steerUntil[k]>now)return true
+     for(const code in keys)if(mapped[code]===k)return true
+     for(const key of touches.values())if(key===k)return true
+     return false
+   }
+   const input={left:held('left'),right:held('right'),brake:held('brake'),gas:held('gas'),boost:held('boost')}
    const impact=r.crash,taken=r.taken
    let remaining=dt
    while(remaining>0){const d=Math.min(remaining,1/90);r.step(d,input);remaining-=d}
@@ -319,7 +363,7 @@ function loop(now){
      }
      online.update({p:r.p,x:r.x,v:r.speed})
    }
-   sound.drive(r.speed*3.6,input.gas&&!input.brake,r.slip,r.boosting)
+   sound.drive(r.speed*3.6,r.shiftTime?0:r.gas,r.slip,r.boosting,r.rpm)
    hud(r)
    if(r.done){
      display.render(false);playing=false;sound.park();sound.beep(true);resetKeys()
@@ -359,23 +403,51 @@ function onlineEnd(results){
  const rows=results.map(({id,time},i)=>`<div class="line"><b class="${i===me?'gold':''}">${i+1}　${safe(match.players.find(p=>p.id===id).name)}</b>${time==null?'未完走':clock(time)}</div>`).join('')
  modal('対戦結果',rows+`<div class="line">報酬<b class="gold">+ ${num(prize)} Z</b></div><div class="actions">${button('home','退出')}${match.self==='0'?button('rematch','部屋に戻る','primary'):'<p>ホストの操作を待っています。</p>'}</div>`,false)
 }
+// A driver may already be holding a pedal while the car model is loading.
+function acceptingInput(){return !!active&&!pop.open&&(playing||!display)}
 document.addEventListener('keydown',e=>{
  if(e.code==='Escape'&&layer==='race'&&!pop.open){e.preventDefault();stopMenu();return}
- if(playing&&!pop.open&&mapped[e.code]){e.preventDefault();keys[e.code]=true}
+ if(e.ctrlKey||e.metaKey||e.altKey)return
+ if(!e.repeat&&sound.needsGesture)sound.start()
+ if(!acceptingInput())return
+ if(['KeyM','KeyQ','KeyE'].includes(e.code)){
+   e.preventDefault()
+   if(e.repeat)return
+   if(e.code==='KeyM')changeMode()
+   else changeGear(e.code==='KeyE'?1:-1)
+ }else if(mapped[e.code]){
+   e.preventDefault()
+   if(e.repeat)return
+   turnPulse(mapped[e.code])
+   keys[e.code]=true
+ }
 })
 document.addEventListener('keyup',e=>{delete keys[e.code]})
 document.addEventListener('pointerdown',e=>{
- if(!sound.awake){sound.start();music()}
+ if(sound.needsGesture&&!e.target.closest('[data-act=mute]')){sound.start();music()}
+ const shift=e.target.closest('[data-shift]')
+ if(shift){
+   e.preventDefault()
+   changeGear(+shift.dataset.shift)
+   return
+ }
  const b=e.target.closest('[data-drive]')
- if(!b||!playing)return
- e.preventDefault();b.setPointerCapture(e.pointerId);touches.set(e.pointerId,b.dataset.drive);b.classList.add('pressed')
+ if(!b||!acceptingInput()||e.button!==0)return
+ e.preventDefault();b.setPointerCapture(e.pointerId);touches.set(e.pointerId,b.dataset.drive);turnPulse(b.dataset.drive);b.classList.add('pressed')
 })
 for(const ev of ['pointerup','pointercancel','lostpointercapture'])document.addEventListener(ev,e=>{
- touches.delete(e.pointerId);e.target.closest?.('[data-drive]')?.classList.remove('pressed')
+ if(ev==='pointerup'&&sound.needsGesture&&!e.target.closest?.('[data-act=mute]'))sound.start()
+ const k=touches.get(e.pointerId)
+ if(ev==='pointercancel'&&k in steerUntil)steerUntil[k]=0
+ touches.delete(e.pointerId)
+ if(k&&![...touches.values()].includes(k))track.querySelector('[data-drive="'+k+'"]')?.classList.remove('pressed')
 })
 window.addEventListener('blur',resetKeys)
+window.addEventListener('resize',()=>{
+ if(active&&display&&(paused||!playing||performance.now()<goAt))display.render()
+})
 document.addEventListener('visibilitychange',()=>{
- if(document.hidden){if(playing&&!active.online)stopMenu();sound.suspend()}
+ if(document.hidden){resetKeys();if(playing&&!active.online)stopMenu();sound.suspend()}
  else if(sound.c){sound.start();music()}
 })
 pop.addEventListener('cancel',e=>{
@@ -387,7 +459,12 @@ pop.addEventListener('cancel',e=>{
 document.addEventListener('input',e=>{
  const k=e.target.dataset.set
  if(!k)return
- O[k]=k==='auto'?!!+e.target.value:+e.target.value
+ O[k]=k==='manual'?!!+e.target.value:+e.target.value
+ if(k==='sensitivity'){
+   $('#sense').textContent=O.sensitivity+'%'
+   if(active)active.sensitivity=O.sensitivity/100
+ }
+ if(k==='manual'&&active){active.setManual(O.manual);renderDial(active)}
  if(['fx','music','bgm'].includes(k))O.mute=false
  sound.start();music();save()
 })
@@ -415,11 +492,12 @@ document.addEventListener('submit',async e=>{
  }
 })
 document.addEventListener('click',async e=>{
+ if(e.detail===0&&e.target.closest('[data-shift]'))return changeGear(+e.target.closest('[data-shift]').dataset.shift)
  const b=e.target.closest('[data-act]')
  if(!b||b.disabled)return
  const [op,v]=b.dataset.act.split(':'),n=+v
- if(!sound.awake){sound.start();music()}
- sound.click()
+ if(sound.needsGesture&&op!=='mute'){sound.start();music()}
+ if(op!=='mute')sound.click()
  switch(op){
  case 'home':attempt++;home();break
  case 'close':closePop();sync?.wake();break
@@ -427,8 +505,9 @@ document.addEventListener('click',async e=>{
  case 'settings':settings();break
  case 'help':help();break
  case 'sync':sync?.open();break
- case 'mute':O.mute=!O.mute;music();save();break
- case 'music':O.bgm=(O.bgm+1)%8;O.mute=false;music();save();break
+ case 'transmission':changeMode();break
+ case 'mute':O.mute=!O.mute;music();if(!O.mute){sound.start();music();sound.click()}save();break
+ case 'music':O.bgm=(O.bgm+1)%8;O.mute=false;music();sound.start();save();break
  case 'screen':try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{say('この端末では全画面表示を利用できません')}break
  case 'admin':if(!key)modal('運営認証',`<form id="unlockForm"><label>運営パスワード<input type="password" name="pass" required autocomplete="off" maxlength="160"></label><p>認証するとこの端末で専用車が使えます。入力画面は認証後に消えます。</p><div class="actions"><button class="primary">認証する</button></div></form>`);break
  case 'courses':openCourses();break

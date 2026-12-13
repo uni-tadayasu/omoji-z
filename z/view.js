@@ -53,7 +53,7 @@ async function prepare(id,color,key,q){
 export async function view(host,id,color,key,q,race){
  init()
  if(!gl){
-   const {compatPreview,compatRace}=await import('./compat.js')
+   const {compatPreview,compatRace}=await import('./compat.js?v=510')
    const canvas=document.createElement('canvas')
    if(id===256&&race)throw Error('運営車には WebGL 2 対応ブラウザが必要です。')
    host.replaceChildren(canvas)

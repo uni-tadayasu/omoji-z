@@ -65,13 +65,78 @@ for(let star=1;star<=5;star++){
   assert.ok(ascend(t));assert.equal(t.star,star);assert.deepEqual(stats(cars[0],t),before)
 }
 assert.ok(!ascend(t))
-for(const c of courses){
- const r=new Race(c,stats(cars[0]))
- assert.equal(r.ai.length,c.bonus?0:3)
- while(!r.done&&r.t<240){
-   r.step(1/45,{gas:true,left:r.x>2,right:r.x< -2,boost:r.t%13<3})
-   assert.ok(Number.isFinite(r.speed)&&Math.abs(r.x)<5.21)
- }
- assert.ok(r.done&&r.prize>0&&r.rank>=1&&r.rank<=4,c.name)
+const plain=c=>stats(c), tuned=c=>stats(c,{...fresh(),star:5,lv:Array(32).fill(16)})
+function step(r,buttons,n,dt=1/90){
+ for(let i=0;i<n;i++) r.step(dt,buttons)
 }
-console.log('Verified release assets, 256 unique cars at two detail levels, 192 complete runs, economy, 32 × 16 × 5 levels, paint and music.')
+for(const car of cars){
+ for(const type of [plain,tuned]){
+  const spec=type(car)
+  const r=new Race(courses[0],spec,{manual:true,auto:true})
+  step(r,{boost:true},180)
+  assert.equal(r.speed,0)
+  assert.equal(r.p,0)
+  assert.equal(r.gear,1)
+  step(r,{gas:true},280)
+  assert.equal(r.gear,1)
+  assert.ok(r.speed>.97*r.caps[1])
+  assert.ok(r.rpm>7600)
+  assert.equal(r.shift(1),true)
+  const old=r.rpm
+  step(r,{gas:true},5)
+  assert.ok(r.rpm<old-500)
+  assert.equal(r.shift(1),false)
+  step(r,{gas:true},33)
+  assert.equal(r.shift(-1),false)
+  const gasSpeed=r.speed
+  r.step(1/90,{})
+  assert.equal(r.gas,0)
+  assert.ok(r.speed<gasSpeed)
+  step(r,{boost:true},10)
+  assert.ok(r.speed<gasSpeed)
+  assert.equal(r.boosting,false)
+  step(r,{gas:true,brake:true},300)
+  assert.equal(r.speed,0)
+  assert.ok(r.gas===0)
+  r.setManual(false)
+  assert.equal(r.gear,1)
+ }
+}
+console.log('Passed',cars.length,'cars at stock and max, idle, MT, rev drop, shift and brake guards, no acceleration on boost alone.')
+for(const manual of [false,true]){
+ const times=[],gears=new Set()
+ for(const course of courses){
+  const r=new Race(course,plain(cars[0]),{manual})
+  assert.equal(r.ai.length,course.bonus?0:3)
+  const dt=1/90
+  while (!r.done&&r.t<220){
+   if(manual && r.upCue)r.shift(1)
+   if(manual && r.downCue)r.shift(-1)
+   gears.add(r.gear)
+   r.step(dt,{gas:true,left:r.x>1.3,right:r.x< -1.3,boost:r.t%13<3})
+   assert.ok(Number.isFinite(r.speed)&&Math.abs(r.x)<5.21)
+   assert.ok(r.rpm<=8001&&r.rpm>=849)
+   assert.ok(r.speed>=0&&r.speed<=r.caps[r.gear]+1e-4)
+  }
+  assert.ok(r.done&&r.prize>0&&r.rank>=1&&r.rank<=4,course.name)
+  times.push(r.t)
+ }
+ console.log('Passed',times.length,'courses',manual?'MT':'AT',Math.min(...times).toFixed(1),'to',Math.max(...times).toFixed(1),'seconds, gears', [...gears].sort())
+}
+
+function steeringTap(kmh,sensitivity){
+  const r=new Race(courses[0],stats(cars[0]),{sensitivity})
+  r.ai=[]
+  r.speed=kmh/3.6
+  r.setManual(false)
+  const start=r.x
+  step(r,{right:true},9)
+  step(r,{},27)
+  assert.ok(r.wheel<.01)
+  return r.x-start
+}
+const normal=steeringTap(125,100)
+assert.ok(normal>.3&&normal<.7)
+assert.ok(steeringTap(125,50)<normal&&steeringTap(125,150)>normal)
+assert.ok(steeringTap(225,100)<steeringTap(60,100))
+console.log('Verified release assets, 256 unique cars at two detail levels, steering, economy, 32 × 16 × 5 levels, paint and music.')

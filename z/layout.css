@@ -1,0 +1,149 @@
+/* Keep the profile, wallet and controls on one row, even for long names. */
+#menu,#pages{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+#menu header{gap:10px}
+#driver,#driver>span+span{min-width:0}
+#driver>span+span{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;white-space:nowrap}
+#driver b{overflow:hidden;text-overflow:ellipsis;padding-right:.1em}
+#driver .meter{grid-column:1/-1}
+#driver .helmet,#menu .account,#pages .square{flex:none}
+#menu .title button,#menu nav button,#menu footer{white-space:nowrap}
+#menu .deck{right:max(var(--edge),env(safe-area-inset-right))}
+#pages{padding-right:max(var(--edge),env(safe-area-inset-right))}
+#pages .view{touch-action:pan-y}
+#pages .view canvas{object-fit:contain}
+#pages .vehicle-list button:only-child{flex:none;grid-column:1/-1}
+#pages .showroom .paints{gap:.82em}
+#pages .vehicles{grid-template-rows:minmax(0,1fr)}
+#pages .showroom,#pages .vehicle-list,#pages .card .bet{min-width:0}
+#pages .vehicle-list button{flex-shrink:0}
+#pages .summary em{font-size:clamp(21px,2.4vw,32px)}
+#pages .toolbar select{min-width:0}
+#pages .bar{min-height:48px}
+@media(pointer:coarse){
+ #driver,#menu .account button,#menu footer{min-height:40px}
+ #menu .account button,#menu footer button,#pages .toolbar .square{min-width:40px}
+ #pages .toolbar button,#pages .toolbar select{min-height:40px}
+ #pages .paints button{width:32px;height:32px}
+}
+
+@media(min-aspect-ratio:1101/1000) and (max-aspect-ratio:145/100){
+ #menu .backdrop{mask-image:linear-gradient(transparent calc(47% - 26vw),#000 30%,#000 70%,transparent calc(47% + 29.5vw))}
+ #menu .title .online{min-height:40px;font-size:max(12px,1.46vw)}
+}
+
+/* Short landscape windows use the remaining space between header and nav. */
+@media(max-height:560px) and (orientation:landscape){
+ #menu{display:flex;flex-direction:column;justify-content:space-between;overflow-y:auto;padding:max(1dvh,env(safe-area-inset-top)) 0 env(safe-area-inset-bottom);gap:3px}
+ #menu header,#menu .deck{position:relative;inset:auto;margin:0 max(var(--edge),env(safe-area-inset-right)) 0 var(--edge)}
+ #menu .title{position:relative;top:auto;transform:none;width:min(36vw,63dvh);left:var(--edge)}
+ #menu .title .start{font-size:clamp(12px,min(2.65vw,4.3dvh),22px);min-height:40px}
+ #menu .title .online{font-size:clamp(10px,min(1.65vw,3dvh),15px);min-height:36px}
+ #menu .deck nav{min-height:max(48px,14dvh)}
+ #menu footer{height:8dvh;min-height:33px}
+ #pages .showroom{padding:.8em;gap:.8em}
+ #pages .showroom h2{font-size:1.2em}
+ #pages .showroom .grade{font-size:1.45em}
+ #pages .vehicle-list small{display:none}
+ #pages .vehicle-list button{flex:none;min-height:44px;font-size:.92em;padding:.75em .55em}
+}
+@media(min-width:700px) and (max-height:560px){
+ #pages .vehicles{grid-template-columns:32% 1fr}
+ #pages .showroom{display:grid;grid-template-columns:minmax(0,1fr) max(210px,41%);grid-template-rows:auto 1fr auto;gap:.6em 1em}
+ #pages .studio{grid-area:2/1/4/2;min-height:96px}
+ #pages .showroom>.bet:nth-child(3){flex-direction:column;text-align:center;gap:.24em}
+ #pages .showroom .grade{font-size:1.1em;padding-inline:.44em}
+ #pages .vehicle-list .grade{display:none}
+ #pages .spec{gap:.5em;grid-template-columns:auto auto;font-size:.8em;align-content:center}
+ #pages .showroom .actions{gap:.5em}
+ #pages .showroom .actions button{padding:.4em;font-size:13px}
+ #pages .showroom p{font-size:.85em;line-height:1.3}
+}
+@media(max-width:930px){
+ #menu .course .route{width:26%}
+ #menu nav button{font-size:clamp(10px,1.48vw,13px);letter-spacing:0}
+ #menu .course small{letter-spacing:.05em}
+}
+@media(max-width:730px){
+ #menu .course .route{display:none}
+ #menu nav button:not(.course){flex-direction:column;gap:.22em;text-align:center}
+ #menu nav button:not(.course) small{display:none}
+ #menu nav .course{flex:1.68}
+ #menu header{font-size:12px}
+ #menu #wide{display:none}
+ #pages .bar small{display:none}
+}
+@media(max-height:340px){
+ #menu .roman{display:none}
+ #menu .title{width:min(36vw,58dvh)}
+ #menu .title h1{width:80%;margin-bottom:4px}
+ #menu .title button{width:100%}
+}
+@media(min-aspect-ratio:5/2){
+ #menu .backdrop{background-position:center 59%}
+ #menu .deck nav{max-height:16dvh}
+ #menu .course .route{height:10dvh}
+}
+
+/* Anchor portrait controls to the deck, respecting live browser chrome. */
+@media(max-aspect-ratio:11/10){
+ #menu{display:flex;flex-direction:column;justify-content:flex-end;gap:clamp(8px,3dvh,44px);padding-bottom:max(.5dvh,env(safe-area-inset-bottom))}
+ #menu header{position:absolute;inset:max(1.8dvh,env(safe-area-inset-top)) max(var(--edge),env(safe-area-inset-right)) auto var(--edge);font-size:14px;margin:0}
+ #menu .title{position:static;filter:none;display:flex;width:auto;gap:clamp(6px,1.3dvh,18px)}
+ #menu .title h1{top:max(10dvh,calc(env(safe-area-inset-top) + 46px),55px);width:min(62vw,38dvh);filter:drop-shadow(0 4px 12px #02060e77)}
+ #menu .title button{position:relative;inset:auto;translate:none;width:min(78vw,max(215px,52dvh));padding:0 min(5vw,4dvh)}
+ #menu .title .start{height:max(42px,7.2dvh);font-size:clamp(18px,min(2.9dvh,6.4vw),34px)}
+ #menu .title .online{height:max(38px,5.7dvh);font-size:clamp(13px,min(1.93dvh,4.25vw),22px)}
+ #menu .deck{position:relative;inset:auto;margin:0 max(var(--edge),env(safe-area-inset-right)) 0 var(--edge)}
+ #menu .deck nav{min-height:0}
+ #menu .course{height:max(52px,10dvh)}
+ #menu .course .route{display:block}
+ #menu nav button{height:max(50px,11.8dvh);font-size:clamp(10px,min(3.1vw,1.85dvh),22px)}
+ #menu nav button:not(.course){gap:.45em}
+ #menu nav button:not(.course) small{display:block}
+ #menu footer{height:5.5dvh;min-height:36px}
+ #pages .vehicle-list{grid-auto-rows:minmax(min-content,1fr)}
+ #pages .vehicle-list:has(>button:only-child){flex:none;min-height:56px}
+ #pages .vehicle-list:has(>button:only-child)+.showroom{flex:1;max-height:none}
+ #pages .showroom{max-height:62dvh}
+ #pages .showroom .studio{min-height:min(23dvh,50vw)}
+}
+@media(max-width:440px){
+ #menu .account{gap:0}
+ #menu .account .money{font-size:clamp(13px,4.3vw,18px);padding-right:.4em}
+ #menu footer{font-size:clamp(10px,3vw,13px);gap:.6em}
+ #pages .toolbar{gap:.35em}
+ #pages .toolbar select{padding-inline:.4em}
+ #pages .summary{gap:.65em}
+ #pages .summary>div{padding:.82em}
+ #pages .summary em{font-size:6.3vw}
+ #pages .tabs{display:grid;grid-template-columns:repeat(4,1fr)}
+ #pages .tabs button{padding:.45em .1em;font-size:clamp(12px,3.65vw,14px)}
+ #pages .showroom{padding:.8em}
+}
+@media(max-width:360px){
+ #menu header{font-size:12px;gap:5px}
+ #menu .account button{min-width:36px}
+ #menu footer{gap:.45em}
+ #menu #music{gap:.35em}
+ #pages .toolbar{font-size:11.5px}
+ #pages .toolbar .row{gap:3px}
+ #pages .toolbar .square{width:36px;min-width:36px}
+ #pages .bar{gap:.5em}
+ #pages .bar h2,#pages .bar .money{font-size:1.1em}
+ #pages .paints button{width:28px;height:28px}
+ #pages .card .bet:nth-last-child(2){flex-wrap:wrap}
+ #pages .card .best{font-size:.78em}
+ #pages .summary>div{padding:.6em;font-size:.88em}
+}
+@media(max-width:415px) and (orientation:landscape){
+ #menu .title button{justify-content:center;padding:0 3%}
+ #menu .start span:last-child,#menu .online em{display:none}
+}
+@media(max-width:315px){
+ #driver .helmet,#menu #music .ico{display:none}
+ #menu nav button:not(.course){font-size:9px}
+ #pages>.toolbar{flex-wrap:wrap;justify-content:center}
+ #pages .courses{grid-template-columns:1fr}
+ #pages .showroom .spec{grid-template-columns:1fr}
+ #pages .tabs{grid-template-columns:1fr 1fr}
+}

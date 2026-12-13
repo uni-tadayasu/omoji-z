@@ -19,7 +19,7 @@ function drawing(canvas,id,paint,draw){
   }
   const api={c,rect,poly,oval,grad,id,paint}
   let active=true
-  return {
+  const surface={
     render(){
       if(!active)return
       const d=Math.min(devicePixelRatio||1,1.5),w=canvas.clientWidth,h=canvas.clientHeight
@@ -32,8 +32,11 @@ function drawing(canvas,id,paint,draw){
         c.fillText('この車両の表示には WebGL 2 が必要です',w/2,h/2,w*.92)
       }else draw(api,w,h)
       c.restore()
-    },dispose(){active=false}
+    },dispose(){active=false;resize?.disconnect()}
   }
+  const resize=typeof ResizeObserver==='function'?new ResizeObserver(surface.render):null
+  resize?.observe(canvas)
+  return surface
 }
 
 // Roof centre, roof height, roof width, axle distance and type.
@@ -193,8 +196,9 @@ export function compatRace(canvas,race,id,color){
        band('#dbe4eb',6*s,6*s,.81,.73)
      }
      if(p===18||p===2*Math.floor(course.length/2)){
-       const y=a.y-5.4*a.u
-       for(const i of [-6,6])rect('#151c24',a.x+i*a.u,y,.15*a.u,5.4*a.u)
+       // Keep the overhead sign above the camera on tall phone screens.
+       const gate=Math.max(5.4,k+1.6),y=a.y-gate*a.u
+       for(const i of [-6,6])rect('#151c24',a.x+i*a.u,y,.15*a.u,gate*a.u)
        rect('#101923',a.x-6.1*a.u,y,12.2*a.u,1.24*a.u)
        rect('#ffcd14',a.x-6.1*a.u,y+1.24*a.u,12.2*a.u,.07*a.u)
        c.textAlign='center';c.font='italic bold '+a.u+'px sans-serif';c.fillStyle='#fff';c.fillText(p===18?'START':'FINISH',a.x,y+a.u)

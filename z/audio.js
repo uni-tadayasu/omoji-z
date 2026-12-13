@@ -117,16 +117,66 @@ function samples(c) {
   });
 }
 
+// On older iOS versions an active media element selects media playback for
+// Web Audio. Keep the actual mix on one low-latency path to the destination.
+function legacyPlayback(){
+  const wav=new Uint8Array(44+16000); // One second of 8 kHz, 16-bit mono silence
+  const v=new DataView(wav.buffer);
+  const text=(offset,str)=>{for(let i=0;i<str.length;i++) wav[offset+i]=str.charCodeAt(i)};
+  text(0,'RIFF'); v.setUint32(4,wav.length-8,true); text(8,'WAVEfmt ');
+  v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,1,true);
+  v.setUint32(24,8000,true); v.setUint32(28,16000,true);
+  v.setUint16(32,2,true); v.setUint16(34,16,true);
+  text(36,'data'); v.setUint32(40,wav.length-44,true);
+  const audio=new Audio(URL.createObjectURL(new Blob([wav],{type:'audio/wav'})));
+  audio.loop=true;
+  audio.setAttribute('playsinline','');
+  audio.disableRemotePlayback=true;
+  return audio;
+}
+
 export class Sound {
   constructor(){
     this.opt = {bgm:0,engine:0,music:.36,fx:.55};
   }
+  get needsGesture(){
+    return !this.awake || this.c?.state!=='running' || !!this.media?.paused;
+  }
+  playback(){
+    const nav=globalThis.navigator;
+    try {
+      const session=nav?.audioSession;
+      if(session && 'type' in session){
+        if(session.type!=='playback') session.type='playback';
+        if(session.type==='playback'){
+          this.session=session;
+          this.media?.pause();
+          this.media=null;
+          return;
+        }
+      }
+    } catch {} // Some WebViews expose a read-only or disabled AudioSession.
+    if(!nav || !(/iPhone|iPad|iPod/.test(nav.userAgent) ||
+         (nav.platform==='MacIntel' && nav.maxTouchPoints>1))) return;
+    try {
+      this.media??=legacyPlayback();
+      if(this.media.paused) this.media.play()?.catch(()=>{});
+    } catch {} // Unavailable media playback must not disable normal Web Audio.
+  }
   start(){
+    if(globalThis.document?.hidden) return;
+    this.requested=true;
+    if(!this.opt.music && !this.opt.fx) return;
     const Context=globalThis.AudioContext||globalThis.webkitAudioContext;
     if(!Context) return;
+    this.playback();
     if(!this.c){
       let c;
-      try { c=this.c=new Context(); } catch { return; }
+      try { c=this.c=new Context(); } catch { this.suspend(); return; }
+      c.onstatechange=()=>{
+        if(this.awake && !globalThis.document?.hidden && c.state==='interrupted')
+          c.resume().catch(()=>{});
+      };
       const limit=c.createDynamicsCompressor();
       limit.threshold.value=-10; limit.knee.value=6; limit.ratio.value=6;
       limit.attack.value=.003; limit.release.value=.14;
@@ -143,30 +193,41 @@ export class Sound {
     this.awake=true;
     this.sequence();
   }
-  suspend(){
+  suspend(remember=false){
+    if(!remember) this.requested=false;
     this.awake=false;
     this.park();
     clearInterval(this.timer);
     this.timer=null;
-    if(this.c) this.c.suspend().catch(()=>{});
+    if(this.c && this.c.state!=='suspended') this.c.suspend().catch(()=>{});
+    this.media?.pause();
+    if(this.session){
+      try { this.session.type='auto'; } catch {}
+      this.session=null;
+    }
   }
   set(options){
     const old={...this.opt};
     for(const k of ['bgm','engine','music','fx']) if(options[k]!=null){
       this.opt[k]=k==='bgm' ? (options[k]&7) : k==='engine' ? (options[k]&1) : unit(options[k]);
     }
+    const silent=!this.opt.music && !this.opt.fx;
+    if(!silent && this.requested && !this.awake) this.start();
     if(!this.c) return;
     const t=this.c.currentTime;
     if(old.engine!==this.opt.engine || !this.opt.fx) this.park();
-    after(this.fx.gain,this.opt.fx,t);
-    after(this.music.gain,this.opt.music,t);
+    for(const bus of ['fx','music']){
+      if(this.opt[bus]) after(this[bus].gain,this.opt[bus],t);
+      else this[bus].gain.setValueAtTime(0,t);
+    }
     if(this.deck && (old.bgm!==this.opt.bgm || !this.opt.music)){
       const d=this.deck;
       after(d.out.gain,0,t,.025);
       setTimeout(()=>{d.out.disconnect(); d.feedback.disconnect()},400);
       this.deck=null;
     }
-    this.sequence();
+    if(silent) this.suspend(true);
+    else this.sequence();
   }
   sequence(){
     if(!this.awake || !this.opt.music) {
@@ -281,13 +342,13 @@ export class Sound {
       air.connect(f).connect(a);
       return {hz:f.frequency,volume:a.gain};
     };
-    const m=this.m={out,nodes,v8,gear:0,last:-1,exhaust:oscillator(v8?'eight':'six',0),
+    const m=this.m={out,nodes,v8,last:-1,exhaust:oscillator(v8?'eight':'six',0),
       rumble:oscillator('triangle',0), belt:oscillator('sine',0), skid:oscillator('sine',0),
       wind:noise(.56), intake:noise(1.6), rubber:noise(4.1), jet:noise(1.1)};
     after(out.gain,1,c.currentTime,.055);
     return m;
   }
-  drive(speedKph,throttle,slip,boost){
+  drive(speedKph,throttle,slip,boost,engineRpm){
     if(!this.awake || !this.opt.fx) return;
     const t=this.c.currentTime, m=this.m||this.motor();
     if(t-m.last<.015) return;
@@ -295,12 +356,8 @@ export class Sound {
     m.last=t;
     const speed=Math.abs(+speedKph||0), velocity=unit(speed/265), gas=unit(throttle);
     const scrub=unit(slip)*unit(speed/26), nitro=unit(boost);
-    const gears=[56,96,146,201,264,330,409,510];
-    while(m.gear<gears.length-1 && speed>gears[m.gear]) m.gear++;
-    while(m.gear>0 && speed<gears[m.gear-1]*.89) m.gear--;
-    const rev=unit(speed/gears[m.gear]);
-    const rpm=850+rev*(m.v8?5550:7140)+gas*(1350*(1-rev)**3+240)+nitro*260+Math.sin(t*29)*28;
-    function adjust(voice,hz,vol,lag=.065){
+    const rpm=Math.min(8000,Math.max(850,+engineRpm||850)), rev=(rpm-850)/7150;
+    function adjust(voice,hz,vol,lag=.035){
       if(first) voice.hz.setValueAtTime(hz,t);
       else after(voice.hz,hz,t,lag);
       after(voice.volume,vol,t,lag);
