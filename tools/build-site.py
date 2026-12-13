@@ -12,11 +12,11 @@ import sys
 from pathlib import Path
 
 ROOT_FILES = {
-    '.nojekyll', 'CNAME', 'announcements.json', 'robots.txt', 'sitemap.xml',
+    '.nojekyll', 'CNAME', 'robots.txt', 'sitemap.xml',
     'manifest.webmanifest', 'RIGHTS.txt', 'THIRD_PARTY_NOTICES.txt',
     'LICENSE', 'LICENSE.txt', 'favicon.ico', 'sw.js', 'service-worker.js',
 }
-PUBLIC_DIRECTORIES = ('assets', 'cars', 'courses')
+PUBLIC_DIRECTORIES = ('z',)
 
 def public_files(root: Path):
     files = []
@@ -34,7 +34,7 @@ def public_files(root: Path):
         for path in sorted(directory.rglob('*')):
             if path.is_symlink():
                 raise ValueError(f'Symlink is not allowed: {path.relative_to(root)}')
-            allowed = name == 'assets' or path.suffix == '.html'
+            allowed = name == 'z' or path.suffix == '.html'
             if allowed and path.is_file() and not any(part.startswith('.') or part == '__pycache__' for part in path.relative_to(directory).parts):
                 files.append(path)
     if not (root / 'index.html').is_file():

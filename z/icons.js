@@ -1,0 +1,26 @@
+const icons={
+ users:'<circle cx="12" cy="10" r="5"/><path d="M2 27v-3a10 7 0 0 1 20 0v3zM21 5a5 5 0 0 1 0 10m3 3q6 1 6 9h-4"/>',
+ helmet:'<path d="M3 21a9 9 0 0 1 18-1v3H4zM22 15h5l2 7-12-1-3-6h8zm-18 8 1 4h22l2-5M8 14l2-2"/><path d="M3 20C1 2 23-1 27 15" />',
+ gear:'<circle cx="16" cy="16" r="5"/><path d="M13 3h6l1 4 3 1 3-1 3 5-3 3v3l3 3-3 5-4-1-3 1-1 4h-5l-1-4-3-2-4 1-3-5 3-3v-3l-2-3 3-5 4 2 2-1z"/>',
+ speaker:'<path d="M4 12h5l8-7v22l-8-7H4zM22 11a7 7 0 0 1 0 10m4-15a13 13 0 0 1 0 20"/>',
+ muted:'<path d="M4 12h5l8-7v22l-8-7H4zM22 12l7 8m0-8-7 8"/>',
+ expand:'<path d="M4 12V5h8m8 0h8v7m0 8v7h-8m-8 0H4v-7"/>',
+ close:'<path d="m7 7 18 18M25 7 7 25"/>',
+ back:'<path d="M27 16H5M15 6 5 16l10 10"/>',
+ next:'<path d="m12 6 10 10-10 10"/>',
+ fast:'<path stroke-width="3.3" stroke-linecap="square" d="m7 7 7 9-10 9m15-18 7 9-10 9"/>',
+ flag:'<g transform="skewX(-10) translate(3 0)"><path d="M5 29V4h22v16H5"/><path fill="currentColor" stroke="none" d="M5 4h5.5v5H5zm11 0h5.5v5H16zm-5.5 5H16v6h-5.5zm11 0H27v6h-5.5zM5 15h5.5v5H5zm11 0h5.5v5H16z"/></g>',
+ garage:'<path d="M2 27V10l14-6 14 6v17M6 18l3-6h14l3 6 1 2v6H5v-6zM7 18h18M5 27v1h3v-1m16 0v1h3v-1M9 22h2m10 0h2"/>',
+ shop:'<path d="M3 5h4l4 16h15l4-12H8m5 6h14"/><circle cx="13" cy="26" r="2"/><circle cx="24" cy="26" r="2"/>',
+ tune:'<path d="M27 4a8 8 0 0 0-10 10L5 25a2.8 2.8 0 0 0 4 4l11-12a8 8 0 0 0 10-10l-5 5-4-4zM6 3 3 6l4 5 2-1 4 4m6 7 7 8 3-3-7-8"/>',
+ trophy:'<path d="M9 4h14v6c0 7-4 10-7 10s-7-3-7-10zM9 7H3c0 8 4 10 9 10m11-10h6c0 8-4 10-9 10m-4 3v5m-6 3h12l-2-3h-8z"/>',
+ gamepad:'<path d="M9 8h14q5 0 7 14-.1 7-9-1H11q-9 8-9 1Q4 8 9 8zM8 15h6m-3-3v6m10-2h.4m3-3h.4"/>',
+ cloud:'<path d="M9 22a6 6 0 0 1-1-12 8 8 0 0 1 15 1 5.5 5.5 0 0 1 0 11zM13 26l-2 3m9-3-2 3"/>',
+ sun:'<circle cx="16" cy="16" r="7"/><path d="M16 2v3m0 22v3M2 16h3m22 0h3M6 6l2 2m16 16 2 2M6 26l2-2M24 8l2-2"/>',
+ moon:'<path d="M28 20A13 13 0 0 1 13 4a13 13 0 1 0 15 16z"/>',
+ pause:'<path stroke-width="5" d="M10 7v18M22 7v18"/>',
+ play:'<path fill="currentColor" d="m9 6 17 10-17 10z"/>',
+ lock:'<rect x="6" y="14" width="20" height="15" rx="2"/><path d="M10 14V9a6 6 0 0 1 12 0v5m-6 6v3"/>',
+ check:'<path d="m4 16 8 8L28 7"/>'
+}
+export const icon=(name)=>'<svg class="ico" viewBox="0 0 32 32" stroke="currentColor" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[name]+'</svg>'
