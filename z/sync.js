@@ -316,9 +316,9 @@ export function syncInit({profile,modal,closePop,say,paintHome,canSync}){
         room=code||Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n%32]).join('')
         token=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},false,['deriveBits'])
       }else{invite=link;room=link.room}
-      await import('./peer.min.js')
+      const {peerOptions}=await import('./peer-config.js')
       if(!active())return
-      const peer=s.peer=new window.Peer(PREFIX+(host?room:'client-'+random(14)),{secure:true,debug:0})
+      const peer=s.peer=new window.Peer(PREFIX+(host?room:'client-'+random(14)),peerOptions())
       peer.on('connection',c=>{if(host)attach(c);else c.close()})
       peer.on('open',()=>{
         if(!active())return

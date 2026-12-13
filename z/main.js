@@ -206,7 +206,7 @@ async function network(code='',course=0){
  const current=++attempt
  modal('オンライン対戦','<p>接続中…</p><div class="actions">'+button('home','キャンセル')+'</div>',false)
  try{
-   const {connect}=await import('./online.js')
+   const {connect}=await import('./online.js?v=501')
    if(current!==attempt||!pop.open)return
    online=connect({code,course,me:{name:P.name,car:P.car===256?160:P.car,color:P.car===256?3:build().color},onEvent:networkEvent})
  }catch{home();say('接続モジュールを読み込めませんでした')}
@@ -219,7 +219,7 @@ function networkEvent(e){
    const host=e.self==='0'
    modal('オンライン対戦',`<div class="roomCode"><small>ROOM CODE</small><em>${safe(e.code)}</em>${button('copy','コピー')}</div><div class="line">${courses[e.course].name}<b>${e.players.length} / 4</b></div>
    ${e.players.map(p=>`<div class="line"><b>${safe(p.name)} ${p.id===e.self?'（自分）':''}</b><span>${p.id==='0'?'<small class="gold">HOST　</small>':''}${p.id===e.self?getCar().name:cars[p.car].name}</span></div>`).join('')}
-   <p>${host?'部屋コードを参加者に伝えてください。':'ホストのスタートを待っています。'}</p><div class="actions">${button('home','退出')+ (host?button('go','レース開始','primary',e.players.length<2):'')}</div>`,false)
+   <p>${host?'部屋コードを参加者に伝えてください。':e.local?'同じブラウザの別タブから参加中です。記録と報酬はホスト側で保存します。':'ホストのスタートを待っています。'}</p><div class="actions">${button('home','退出')+ (host?button('go','レース開始','primary',e.players.length<2):'')}</div>`,false)
    import('./view.js').catch(()=>{})
  }else if(e.type==='start'){match=e;startRace(e)}
  else if(e.type==='result'){onlineEnd(e.results)}
@@ -354,7 +354,7 @@ function onlineEnd(results){
  playing=false;cancelAnimationFrame(frame);sound.park();resetKeys()
  $('#counter').textContent=''
  const me=results.findIndex(p=>p.id===match.self)
- const prize=results[me]?.time!=null?[7000,5000,3700,2600][me]:0
+ const prize=!match.local&&results[me]?.time!=null?[7000,5000,3700,2600][me]:0
  if(prize){active.t=results[me].time;award(active,prize,me===0)}
  const rows=results.map(({id,time},i)=>`<div class="line"><b class="${i===me?'gold':''}">${i+1}　${safe(match.players.find(p=>p.id===id).name)}</b>${time==null?'未完走':clock(time)}</div>`).join('')
  modal('対戦結果',rows+`<div class="line">報酬<b class="gold">+ ${num(prize)} Z</b></div><div class="actions">${button('home','退出')}${match.self==='0'?button('rematch','部屋に戻る','primary'):'<p>ホストの操作を待っています。</p>'}</div>`,false)
@@ -472,7 +472,7 @@ document.addEventListener('click',async e=>{
  }
 })
 if(!document.fullscreenEnabled)$('#wide').hidden=true
-import('./sync.js').then(({syncInit})=>{
+import('./sync.js?v=501').then(({syncInit})=>{
  sync=syncInit({profile:P,modal,closePop,say,paintHome,canSync:()=>!menu.hidden&&!pop.open&&!online})
 }).catch(e=>console.warn('同期機能を読み込めません',e))
 

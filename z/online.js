@@ -1,6 +1,6 @@
 // PeerJS signalling is used only in Online. Data channels form a star with the
 // host at the centre. Player ids are per-room seats, never WebRTC peer ids.
-import './peer.min.js'
+import {peerOptions,tabLink} from './peer-config.js'
 import {courses} from './data.js'
 
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
@@ -24,14 +24,14 @@ export function connect({code='',me,course=0,onEvent}){
   let generation=0, startAt=0, cutoff=0, lastSend=-Infinity, done=false
   let bestRTT=Infinity, offset=0, lastHost=now(), lastSignal=0, signalLost=0
   const opening=now(), seats=new Map(), departed=new Set(), finishes=new Map(), pending=new Set()
-  let timer,deadline
+  let timer,deadline,stopTabs
   const emit = event => {if(phase!=='closed')onEvent(event)}
   const notice = message => emit({type:'notice',message})
   function close(){
     if(phase==='closed')return
     phase='closed';clearInterval(timer);clearTimeout(deadline)
     try {peer?.destroy()} catch {}
-    seats.clear();pending.clear()
+    stopTabs?.();stopTabs=null;seats.clear();pending.clear()
   }
   function fail(message){
     if(phase==='closed')return
@@ -48,7 +48,7 @@ export function connect({code='',me,course=0,onEvent}){
     for(const [id,s] of seats)if(id!==except)send(s.c,msg)
   }
   function roster(type){
-    const event={type,code:room,course,players:players.map(p=>({...p})),self}
+    const event={type,code:room,course,players:players.map(p=>({...p})),self,local:!!server?.local}
     if(type==='start')event.startAt=startAt
     emit(event)
   }
@@ -209,7 +209,7 @@ export function connect({code='',me,course=0,onEvent}){
   }
   function poll(){
     const t=now()
-    if(phase==='connecting'&&t-opening>19000)return fail('接続がタイムアウトしました。コードと回線をご確認ください。')
+    if(phase==='connecting'&&t-opening>26000)return fail('接続がタイムアウトしました。コードと回線をご確認ください。')
     if(signalLost&&t-signalLost>15000&&phase==='lobby')return fail('部屋の接続を維持できませんでした。作り直してください。')
     if(phase==='racing'&&t-startAt>600000)return host?result():fail('制限時間を過ぎました。')
     if(host){
@@ -221,7 +221,17 @@ export function connect({code='',me,course=0,onEvent}){
       }
     }
   }
-  queueMicrotask(()=>{
+  function attachGuest(conn){
+    if(server||phase!=='connecting'){conn.close();return}
+    server=conn
+    const join=()=>{lastHost=now();send(server,{k:'join',me:profile,sent:lastHost})}
+    server.on('data',receive)
+    server.on('close',()=>fail('ホストとの接続が切れました。'))
+    server.on('error',()=>fail('部屋に参加できませんでした。回線を確認してください。'))
+    if(server.open)join()
+    else server.on('open',join)
+  }
+  queueMicrotask(async()=>{
     if(phase==='closed')return
     if(!/^[A-HJ-NP-Z2-9]{6}$/.test(room))return fail('6文字の部屋コードを入力してください。')
     if(!profile)return fail('オンラインでは通常車両を選択してください。')
@@ -229,7 +239,15 @@ export function connect({code='',me,course=0,onEvent}){
     if(!window.RTCPeerConnection)return fail('このブラウザではオンライン対戦を利用できません。')
     timer=setInterval(poll,500)
     try{
-      peer=new window.Peer(prefix+(host?room:'player-'+randomId(14)),{secure:true,debug:0})
+      if(!host){
+        try{stopTabs=tabLink(room,false,attachGuest)}catch{}
+        if(stopTabs){
+          await new Promise(resolve=>setTimeout(resolve,320))
+          if(phase!=='connecting'||server)return
+          stopTabs();stopTabs=null
+        }
+      }
+      peer=new window.Peer(prefix+(host?room:'player-'+randomId(14)),peerOptions())
       peer.on('error',e=>{
         if(phase==='closed')return
         if(e.type==='unavailable-id')return fail('部屋コードが重複しました。もう一度お試しください。')
@@ -247,13 +265,12 @@ export function connect({code='',me,course=0,onEvent}){
       peer.on('open',()=>{
         signalLost=0
         if(phase!=='connecting')return
-        if(host){phase='lobby';lobby();return}
-        if(server)return
-        server=peer.connect(prefix+room,{reliable:true,serialization:'json'})
-        server.on('open',()=>{lastHost=now();send(server,{k:'join',me:profile,sent:lastHost})})
-        server.on('data',receive)
-        server.on('close',()=>fail('ホストとの接続が切れました。'))
-        server.on('error',()=>fail('部屋に参加できませんでした。回線を確認してください。'))
+        if(host){
+          phase='lobby'
+          try{stopTabs=tabLink(room,true,accept)}catch{}
+          lobby();return
+        }
+        attachGuest(peer.connect(prefix+room,{reliable:true,serialization:'json'}))
       })
     }catch{fail('オンライン機能を開始できませんでした。')}
   })
