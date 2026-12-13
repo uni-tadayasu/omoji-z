@@ -8,6 +8,8 @@ export const clock=seconds=>{
 // enough headroom for full boost. All speeds in the simulation are m/s.
 const ratios=[0,.265,.445,.625,.805,.995,1.21]
 const idle=850,shiftRPM=7350,limitRPM=8000
+// Keyboard and touch send booleans. A gamepad can supply the full 0–1 range.
+const pressure=value=>value===true?1:Number.isFinite(value)?clamp(value,0,1):0
 function approach(value,target,rate,dt){
  return value+(target-value)*(1-Math.exp(-rate*dt))
 }
@@ -49,9 +51,11 @@ export class Race {
  step(dt,{left,right,gas,brake,boost}){
   if(this.done)return
   const c=this.course, s=this.spec, r=this.at(this.p)
+  brake=pressure(brake)
+  gas=brake?0:pressure(gas)
   this.t+=dt;this.crash=Math.max(0,this.crash-dt);this.cool=Math.max(0,this.cool-dt)
   const v=this.speed,target=s.top/3.6
-  const fast=clamp((v-15)/56,0,1),dir=Number(!!right)-Number(!!left)
+  const fast=clamp((v-15)/56,0,1),dir=pressure(right)-pressure(left)
   const rate=dir===0?24:this.wheel*dir<0?20:(14-5*fast)*Math.sqrt(this.sensitivity)
   this.wheel=approach(this.wheel,dir,rate,dt)
   this.shiftTime=Math.max(0,this.shiftTime-dt)
@@ -61,24 +65,25 @@ export class Race {
     else if(this.gear>1&&v<this.caps[this.gear-1]*.725)this.shift(-1)
   }
   const cap=this.caps[this.gear], rev=v/cap
-  const canBoost=gas&&boost&&!brake&&this.tank>0&&v>3&&this.cool<=0&&rev<.999&&!this.shiftTime
+  const canBoost=gas>0&&boost&&this.tank>0&&v>3&&this.cool<=0&&rev<.999&&!this.shiftTime
   this.boosting=!!canBoost
   if(canBoost){this.tank=Math.max(0,this.tank-dt);if(!this.tank)this.cool=2}
-  else this.tank=Math.min(s.boost,this.tank+dt*((brake?.55:.14)+s.recharge))
-  this.gas=gas&&!brake?approach(this.gas,1,19,dt):0
-  this.braking=approach(this.braking,brake?1:0,brake?19:30,dt)
+  else this.tank=Math.min(s.boost,this.tank+dt*(.14+.41*brake+s.recharge))
+  this.gas=gas?approach(this.gas,gas,19,dt):0
+  this.braking=approach(this.braking,brake,brake?19:30,dt)
   const torque=this.gear===1?1:.26+.74*clamp((rev-.12)/.50,0,1)
   const power=(s.acc+s.launch*Math.max(0,1-v/28))*(1-(.72-s.drag)*(v/target)**2)
-  const coast=2.5+v*.028+rev*1.2
+  // Clutch slip lets a lightly pressed trigger pull away from rest.
+  const coast=(2.5+v*.028+rev*1.2)*(gas?Math.min(1,gas+v/10):1)
   let a=(this.shiftTime?0:this.gas*power*torque)-(1-this.gas)*coast
   a-=this.braking*(18+s.grip*.46+s.brakes)
-  if(canBoost)a+=(16+s.jet)*torque
+  if(canBoost)a+=(16+s.jet)*torque*gas
   if(!canBoost&&v>target)a=Math.min(a,-9)
   const grip=c.wet?s.grip*.94+s.wetGrip:s.grip
   const load=r.curve*v*v, over=Math.max(0,Math.abs(load)-1.87*grip)
   a-=r.slope*7+over*.28+Math.abs(this.wheel)*Math.min(2,v*.033)
   this.speed=clamp(v+dt*a,0,Math.min(cap,Math.max(v,target*(canBoost?1.21:1))))
-  this.slip=clamp((over*.045+Math.abs(this.wheel)*v*.011+(brake?.32:0))-.28,0,1)
+  this.slip=clamp((over*.045+Math.abs(this.wheel)*v*.011+brake*.32)-.28,0,1)
   // Ease into a short tap. Sustained input retains authority through bends.
   const steer=this.wheel*(7+grip*.31+s.agility)*(.99-.13*fast)*(.36+.64*this.sensitivity)
   const drift=-7.8*Math.tanh(load*1.30/(7.8*grip))

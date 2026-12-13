@@ -69,6 +69,41 @@ const plain=c=>stats(c), tuned=c=>stats(c,{...fresh(),star:5,lv:Array(32).fill(1
 function step(r,buttons,n,dt=1/90){
  for(let i=0;i<n;i++) r.step(dt,buttons)
 }
+// The first 70 m are flat and straight. Isolate controller inputs from AI.
+function drive(input,speed=0,ticks=90){
+ const r=new Race(courses[0],plain(cars[0]))
+ r.ai=[];r.x=0;r.speed=speed
+ step(r,input,ticks)
+ return r
+}
+const idle=drive({gas:0,boost:true})
+assert.equal(idle.speed,0)
+assert.equal(drive({gas:NaN,right:Infinity,left:-1}).wheel,0)
+const full=drive({gas:true})
+assert.equal(full.speed,drive({gas:1}).speed)
+assert.equal(full.speed,drive({gas:2}).speed)
+const lock=drive({right:true},14,9)
+assert.equal(drive({left:.6,right:.6},14,9).wheel,0)
+const stop=drive({brake:true},12,14)
+for(const value of [.05,.25,.5,.75]){
+ const turn=drive({right:value},14,9)
+ assert.ok(Math.abs(turn.wheel-lock.wheel*value)<1e-8)
+ assert.equal(turn.x,-drive({left:value},14,9).x)
+ const pedal=drive({gas:value})
+ assert.ok(pedal.speed>0&&pedal.speed<full.speed)
+ assert.ok(pedal.rpm>idle.rpm&&pedal.rpm<full.rpm)
+ assert.ok(Math.abs(pedal.gas-value)<1e-6)
+ const slow=drive({brake:value,gas:1,boost:true},12,14)
+ assert.ok(slow.speed>stop.speed&&slow.speed<12)
+ assert.ok(Math.abs(slow.braking-stop.braking*value)<1e-8)
+ assert.ok(!slow.boosting&&slow.gas===0)
+}
+const boosted=drive({gas:.5,boost:true},5,18)
+const beforeRelease=boosted.speed
+assert.ok(boosted.boosting&&beforeRelease>drive({gas:.5},5,18).speed)
+boosted.step(1/90,{gas:0,boost:true})
+assert.ok(!boosted.boosting&&boosted.gas===0&&boosted.speed<beforeRelease)
+console.log('Verified analog steering, pedals, engine speed, brake priority and trigger release.')
 for(const car of cars){
  for(const type of [plain,tuned]){
   const spec=type(car)

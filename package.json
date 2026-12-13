@@ -1,8 +1,8 @@
 {
   "name":"omoji-z",
-  "version":"5.1.0",
+  "version":"5.2.0",
   "private":true,
   "type":"module",
-  "scripts":{"test":"node tools/verify.mjs && node tools/test-auto-merge.mjs","dev":"node tools/dev-server.mjs"},
+  "scripts":{"test":"node tools/verify.mjs && node tools/test-controllers.mjs && node tools/test-auto-merge.mjs","dev":"node tools/dev-server.mjs"},
   "engines":{"node":">=20"}
 }

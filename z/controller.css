@@ -1,0 +1,62 @@
+/* A dark inner edge keeps the cursor visible on the yellow launch button. */
+.pad-focus{outline:3px solid var(--z)!important;outline-offset:-3px!important;box-shadow:inset 0 0 0 5px #08101e!important}
+.pad-focus.pad-edit{outline-color:#60e9ff!important}
+#launchHint #padGas,.pad-tip,.pad-driving .keyboard-tip,.pad-driving #launchHint>:not(#padGas){display:none}
+.pad-driving #launchHint #padGas{display:inline}
+@media(min-width:921px) and (pointer:fine){
+ .pad-driving .pad-tip{display:block}
+}
+.pad-link{width:100%;margin-top:.8em;justify-content:start}
+.pad-link span{margin-left:auto;color:var(--sub);font-size:.92em}
+.pad-link span:after{content:' ›';font-weight:900}
+.pad-connected .pad-link span{color:#75ebc5}
+#pop:has(#padPanel){width:min(94vw,750px);font-size:clamp(14px,1vw,17px);scrollbar-color:#57687c #121b27}
+#pop:has(#padPanel)>.bet{margin-bottom:.35em}
+#padPanel select{width:100%;font-size:16px;margin:.7em 0}
+#padPanel p{font-size:.93em;line-height:1.6}
+#padPanel h3{font-size:1em;margin:.86em 0 .55em;color:#ffdc42}
+.pad-grid,.pad-test{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.42em}
+.pad-row{font-size:.95em;min-height:44px;border:1px solid var(--line);background:#28354655;border-radius:5px;justify-content:space-between;padding:.72em .9em;text-align:left;line-height:1.45}
+.pad-row span{flex:none}
+.pad-row b{color:#d5dfee;font-size:.9em;text-align:right}
+.pad-row:hover,.pad-row.listening{border-color:var(--z)}
+.pad-row.pad-on{background:#1b6959;border-color:#7ceccc}
+.pad-test{grid-template-columns:repeat(4,minmax(0,1fr));gap:1em;margin-top:.35em}
+.pad-test small,.pad-test output{display:inline-block;font-size:.9em;letter-spacing:0}
+.pad-test output{float:right;color:#8cdeff}
+.pad-test span{display:block;height:6px;margin-top:.28em;background:#0309138c;border-radius:2px;overflow:hidden}
+.pad-test i{display:block;width:0;height:100%;background:#62ccff}
+.pad-test div:nth-child(3) i{background:var(--z)}
+.pad-test div:nth-child(4) i{background:#ff7c66}
+#pop .pad-zone{padding:.52em 0;margin-bottom:.52em}
+.pad-zone output{color:var(--z);margin-right:auto}
+#padStatus:not(:empty){position:sticky;top:0;z-index:1;padding:.72em;background:#1d3045;color:#fff;border:1px solid var(--z);border-radius:5px;box-shadow:0 5px 12px #070e1888}
+#padPanel #padStatus:has(button){position:fixed;inset:0;margin:auto;width:min(80vw,380px);height:fit-content;padding:1.35em;box-shadow:0 0 0 200vmax #020714bd}
+#padStatus div:first-child{color:var(--z);font-size:1.17em}
+#padStatus p{margin:.8em 0}
+#padStatus .row{justify-content:flex-end}
+@media(max-width:640px){
+ #padPanel .pad-grid{grid-template-columns:1fr}
+ .pad-test{gap:.5em}
+ .pad-test output{float:none;display:block}
+ #padPanel input{width:44%}
+ .pad-row{padding:.64em .8em}
+}
+@media(max-height:540px) and (min-width:700px){
+ #pop:has(.sound-note)>.pad-link{grid-column:1/-1;min-height:40px;padding-block:.4em;margin-top:.35em}
+}
+.pad-trial{display:flex;align-items:center;gap:1em;margin-top:.75em}
+.pad-trial button{flex:none;font-size:.92em;padding:.45em .8em;min-height:40px}
+.pad-trial output{color:var(--sub);font-size:.88em}
+#padTest.pad-on{color:var(--z);border-color:currentColor}
+#padTest.pad-on+output{color:#81f7d7}
+#pop button.pad-x{font:400 26px/1 sans-serif;flex:none}
+@media(max-width:380px){
+ .pad-trial{gap:.65em}
+ .pad-trial button{font-size:.86em}
+}
+#padPanel:has([data-pad-cancel])>:not(#padStatus){pointer-events:none}
+@media(max-width:380px){
+ #padPanel #padStatus:has(button){padding:1em}
+ #padStatus button{flex:1;padding:.55em;white-space:nowrap}
+}

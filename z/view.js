@@ -34,7 +34,7 @@ function release(node){
  }
 }
 async function prepare(id,color,key,q){
- const car=id===256?await (await import('./special.js')).specialCar(T,key):makeCar(T,id,color)
+ const car=id===256?await (await import('./special.js?v=520')).specialCar(T,key):makeCar(T,id,color)
  shadow(car)
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(40,1,.085,600)
  scene.environment=env;scene.add(car)

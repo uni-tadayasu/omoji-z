@@ -1,5 +1,6 @@
 import {cars,carAt,courses,paints,paintNames,times,stats,fresh,cost,tune,ascend,upgrades,attributes,courseMap} from './data.js'
-import {Race,clock} from './race.js?v=510'
+import {Race,clock} from './race.js?v=520'
+import {controllers} from './controller.js?v=520'
 import {cockpit,mountDial} from './instruments.js?v=510'
 import {Sound,tracks} from './audio.js?v=510'
 import {icon} from './icons.js'
@@ -82,6 +83,9 @@ function drivingOptions(){
  return `<label class="line">変速方式<select data-set="manual" aria-label="変速方式"><option value="0" ${O.manual?'':'selected'}>AT オートマ</option><option value="1" ${O.manual?'selected':''}>MT マニュアル</option></select></label>
  <label class="line steer-setting"><span>ハンドル感度 <output id="sense">${O.sensitivity}%</output></span><input aria-label="ハンドル感度" type="range" data-set="sensitivity" min="50" max="150" step="5" value="${O.sensitivity}"></label>`
 }
+function padLink(){
+ return button('padSettings',icon('gamepad')+' コントローラー<span></span>','ghost pad-link')
+}
 function settings(){
  const choice=(k,list)=>`<select data-set="${k}" aria-label="${k}">${list.map((n,i)=>`<option value="${i}" ${+O[k]===i?'selected':''}>${n}</option>`).join('')}</select>`
  const volume=k=>`<input data-set="${k}" type="range" value="${O[k]}" min="0" max="1" step=".01">`
@@ -92,7 +96,9 @@ function settings(){
  <label class="line">音楽 ${volume('music')}</label>
  <label class="line">効果音 ${volume('fx')}</label>
  <p class="sound-note">スマホではメディア音量を上げてください。対応端末ではマナーモード中も再生します。</p>
+ ${padLink()}
  <div class="actions">${button('sync','端末連携')}${button('help','遊び方')}${!key?button('admin',icon('lock')+' 運営認証'):''}${button('close','完了','primary')}</div>`)
+ controller.tips()
 }
 function showProfile(){
  modal('ドライバー情報',`<form id="nameForm"><label>表示名（12文字まで）<input name="displayName" maxlength="12" required type="text" value="${safe(P.name)}"></label>
@@ -105,6 +111,9 @@ function showProfile(){
 function help(){
  modal('遊び方',`<h3>走行操作</h3><p>GAS ボタン、上キー、W のいずれかを押している間だけ加速します。離すと惰性で減速します。左右キーまたは A / D でハンドル操作、下キーまたは S でブレーキです。</p>
  <p>加速しながら BOOST またはスペースを押すとブーストします。ブーストは走行中に回復します。ソロ走行は Esc または一時停止ボタンで中断できます。</p>
+ <h3>コントローラー</h3>
+ <p>接続してボタンを押すと、設定で入力を確認できます。標準配置では左スティックか十字キーで操舵、RT / R2 で加速、LT / L2 でブレーキ。右側の4ボタンの下でブースト、上で AT / MT を変更します。RB / R1 でシフトアップ、LB / L1 でシフトダウン、START で一時停止します。</p>
+ <p>メニューでは右側の4ボタンの下で決定、右で戻ります。LB / RB で前後の項目に移動できます。音が出ない場合は画面をタップしてください。</p>
  <h3>オートマとマニュアル</h3>
  <p>変速方式は設定か走行中のメーター内の AT / MT、または M キーで変更します。初期設定の AT は自動で変速します。</p>
  <p>MT は6速です。E または ＋ で1段上げ、Q または − で1段下げます。メーターに出る矢印が変速の目安です。回転数が高すぎるときは、減速してからギアを下げてください。</p>
@@ -142,7 +151,7 @@ async function makeView(el,id,paint,race){
    const scene=race?m.compatRace(canvas,race,id,paint):m.compatPreview(canvas,id,paint)
    scene.render();return scene
  }
- const mod=await import('./view.js?v=510')
+ const mod=await import('./view.js?v=520')
  return mod.view(el,id,paint,key,q===3?1:q,race)
 }
 function catalog(){
@@ -236,7 +245,7 @@ function networkEvent(e){
    modal('オンライン対戦',`<div class="roomCode"><small>ROOM CODE</small><em>${safe(e.code)}</em>${button('copy','コピー')}</div><div class="line">${courses[e.course].name}<b>${e.players.length} / 4</b></div>
    ${e.players.map(p=>`<div class="line"><b>${safe(p.name)} ${p.id===e.self?'（自分）':''}</b><span>${p.id==='0'?'<small class="gold">HOST　</small>':''}${p.id===e.self?getCar().name:cars[p.car].name}</span></div>`).join('')}
    <p>${host?'部屋コードを参加者に伝えてください。':e.local?'同じブラウザの別タブから参加中です。記録と報酬はホスト側で保存します。':'ホストのスタートを待っています。'}</p><div class="actions">${button('home','退出')+ (host?button('go','レース開始','primary',e.players.length<2):'')}</div>`,false)
-   import('./view.js?v=510').catch(()=>{})
+   import('./view.js?v=520').catch(()=>{})
  }else if(e.type==='start'){match=e;startRace(e)}
  else if(e.type==='result'){onlineEnd(e.results)}
  else if(active?.online){
@@ -269,7 +278,7 @@ function changeGear(step){
  }
 }
 const mapped={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'gas',ArrowDown:'brake',KeyA:'left',KeyD:'right',KeyW:'gas',KeyS:'brake',Space:'boost',ShiftLeft:'boost'}
-function resetKeys(){keys={};steerUntil.left=steerUntil.right=0;touches.clear();$$('[data-drive]').forEach(el=>el.classList.remove('pressed'))}
+function resetKeys(){controller.reset();keys={};steerUntil.left=steerUntil.right=0;touches.clear();$$('[data-drive]').forEach(el=>el.classList.remove('pressed'))}
 function stopRace(){renderDial=null;playing=false;paused=false;active=null;resetKeys();cancelAnimationFrame(frame);sound.park()}
 function stopMenu(){
  if(!playing||!display||paused)return
@@ -278,7 +287,11 @@ function stopMenu(){
    return
  }
  paused=true;pauseAt=performance.now();cancelAnimationFrame(frame);sound.park();resetKeys()
- modal('一時停止',`<p>${active.course.name}　／　${getCar().name}</p>${drivingOptions()}<div class="actions">${button('resume','再開','primary')}${button('race','リトライ')}${button('home','ホームへ')}</div>`,false)
+ pauseOptions()
+}
+function pauseOptions(){
+ modal('一時停止',`<p>${active.course.name}　／　${getCar().name}</p>${drivingOptions()}${padLink()}<div class="actions">${button('resume','再開','primary')}${button('race','リトライ')}${button('home','ホームへ')}</div>`,false)
+ controller.tips()
 }
 function resume(){if(!paused)return;closePop();paused=false;prev=performance.now();goAt+=prev-pauseAt;frame=requestAnimationFrame(loop)}
 function drive(k,txt){return `<button data-drive="${k}" aria-label="${({left:'左',right:'右',brake:'ブレーキ',gas:'アクセル',boost:'ブースト'})[k]}">${txt}</button>`}
@@ -300,13 +313,15 @@ async function startRace(net=null){
  <div class="trackMap">${route(c,true)}</div>
  ${cockpit()}
  <div id="counter">LOADING</div>
- <div id="launchHint" hidden><b>GAS</b><span>↑ / W</span> 長押しで加速</div>
+ <div id="launchHint" hidden><span id="padGas"></span><b>GAS</b><span>↑ / W</span> 長押しで加速</div>
  <div class="paddles"><button data-shift="-1" aria-label="シフトダウン">−</button><button data-shift="1" aria-label="シフトアップ">＋</button></div>
  <div class="controls"><div>${drive('left',icon('next'))}${drive('right',icon('next'))}</div>
  <div>${drive('brake','BRAKE')}${drive('gas','GAS')}${drive('boost','BOOST')}</div></div>
- <div class="tip">${c.bonus?'路上のZを集めよう　':''}↑ / W 長押しで加速　← → 操作　↓ ブレーキ　SPACE ブースト<br><span class="keyhint">M 変速方式　<span class="mt-keys">Q シフトダウン　E シフトアップ</span></span></div>
+ <div class="tip pad-tip"><span id="padTip"></span><br><span class="keyhint" id="padShift"></span></div>
+ <div class="tip keyboard-tip">${c.bonus?'路上のZを集めよう　':''}↑ / W 長押しで加速　← → 操作　↓ ブレーキ　SPACE ブースト<br><span class="keyhint">M 変速方式　<span class="mt-keys">Q シフトダウン　E シフトアップ</span></span></div>
  </div>`
  const host=$('.scene'),seq=serial
+ controller.tips()
  renderDial=mountDial(track)
  hud(r)
  try{
@@ -345,9 +360,9 @@ function loop(now){
  if(until<=0){
    const held=k=>{
      if(steerUntil[k]>now)return true
-     for(const code in keys)if(mapped[code]===k)return true
+     for(const code in keys)if(keys[code]===k)return true
      for(const key of touches.values())if(key===k)return true
-     return false
+     return controller.drive[k]
    }
    const input={left:held('left'),right:held('right'),brake:held('brake'),gas:held('gas'),boost:held('boost')}
    const impact=r.crash,taken=r.taken
@@ -372,7 +387,7 @@ function loop(now){
      }else soloEnd(r)
      return
    }
-   display.render(input.brake)
+   display.render(!!input.brake)
  }
  frame=requestAnimationFrame(loop)
 }
@@ -405,7 +420,20 @@ function onlineEnd(results){
 }
 // A driver may already be holding a pedal while the car model is loading.
 function acceptingInput(){return !!active&&!pop.open&&(playing||!display)}
+const controller=controllers({
+ modal,say,racing:acceptingInput,
+ back:()=>paused?pauseOptions():settings(),
+ action(k,code){
+   if(k==='resume')resume()
+   else if(k==='pause')stopMenu()
+   else if(k==='mode')changeMode()
+   else if(k==='shiftUp'||k==='shiftDown')changeGear(k==='shiftUp'?1:-1)
+   else if(code){keys[code]=k;turnPulse(k)}
+ }
+})
 document.addEventListener('keydown',e=>{
+ if(controller.key(e)){e.preventDefault();return}
+ if(e.code==='Escape'&&controller.configuring){e.preventDefault();controller.close();return}
  if(e.code==='Escape'&&layer==='race'&&!pop.open){e.preventDefault();stopMenu();return}
  if(e.ctrlKey||e.metaKey||e.altKey)return
  if(!e.repeat&&sound.needsGesture)sound.start()
@@ -419,7 +447,7 @@ document.addEventListener('keydown',e=>{
    e.preventDefault()
    if(e.repeat)return
    turnPulse(mapped[e.code])
-   keys[e.code]=true
+   keys[e.code]=mapped[e.code]
  }
 })
 document.addEventListener('keyup',e=>{delete keys[e.code]})
@@ -452,7 +480,8 @@ document.addEventListener('visibilitychange',()=>{
 })
 pop.addEventListener('cancel',e=>{
  e.preventDefault()
- if(paused)resume()
+ if(controller.configuring)controller.close()
+ else if(paused)resume()
  else if(pop.querySelector('[data-act="close"]'))closePop()
  else if(!playing)home()
 })
@@ -480,7 +509,7 @@ document.addEventListener('submit',async e=>{
  const pass=form.elements.pass.value;form.elements.pass.value='';form.querySelector('button').disabled=true
  try{
    if(!window.crypto?.subtle)throw Error('HTTPS接続が必要です')
-   const {unlock}=await import('./special.js')
+   const {unlock}=await import('./special.js?v=520')
    const secret=await unlock(pass)
    if(!form.isConnected)return
    localStorage.setItem(SPECIAL,secret);key=secret;P.garage[256]??=fresh();P.car=256;save()
@@ -503,6 +532,8 @@ document.addEventListener('click',async e=>{
  case 'close':closePop();sync?.wake();break
  case 'profile':showProfile();break
  case 'settings':settings();break
+ case 'padSettings':controller.open();break
+ case 'padBack':controller.close();break
  case 'help':help();break
  case 'sync':sync?.open();break
  case 'transmission':changeMode();break

@@ -89,13 +89,24 @@ export async function specialCar(THREE, key) {
   map.colorSpace = THREE.SRGBColorSpace;
   const paint = new THREE.MeshStandardMaterial({
     map, roughnessMap: rm, metalnessMap: rm, normalMap, metalness: .63,
-    roughness: 1.25, envMapIntensity: .64, normalScale: new THREE.Vector2(.55, .55),
+    roughness: 1.25, normalScale: new THREE.Vector2(.44, .44),
     emissive: 0xff0018, emissiveIntensity: .54
   });
-  // Reuse the red lenses in the supplied albedo, without a second draw or light map.
+  // The atlas encodes near-mirror roughness on almost all the black panels.
+  // Soften their highlights while keeping the bright trim and glass distinct.
+  // Both masks reuse the existing albedo, with no extra draw or texture.
   paint.onBeforeCompile = shader => {
-    shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>',
-      'totalEmissiveRadiance *= smoothstep(.035, .55, diffuseColor.r - 1.8 * diffuseColor.g);');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <roughnessmap_fragment>', `
+        #include <roughnessmap_fragment>
+        float trim = smoothstep(0.038, 0.24, dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)));
+        roughnessFactor = max(roughnessFactor, mix(0.45, 0.29, trim));`)
+      .replace('#include <lights_fragment_end>', `
+        #include <lights_fragment_end>
+        reflectedLight.indirectSpecular *= mix(0.27, 0.70, trim);
+        reflectedLight.directSpecular *= mix(0.59, 0.88, trim);`)
+      .replace('#include <emissivemap_fragment>',
+        'totalEmissiveRadiance *= smoothstep(.035, .55, diffuseColor.r - 1.8 * diffuseColor.g);');
   };
   const car = new THREE.Group();
   car.userData.brakes = paint;
