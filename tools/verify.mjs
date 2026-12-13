@@ -7,6 +7,9 @@ import {Race} from '../z/race.js'
 import {tracks} from '../z/audio.js'
 import * as Three from '../z/three.module.min.js'
 import {makeCar} from '../z/cars.js'
+import {addTrim} from '../z/special-trim.js'
+import {addLamps} from '../z/special-lamps.js'
+import {addWheels} from '../z/special-wheels.js'
 
 const read=f=>readFileSync(f,'utf8')
 const strSet=(arr,n)=>assert.equal(new Set(arr).size,n)
@@ -22,8 +25,45 @@ for(const file of readdirSync('z').filter(x=>x.endsWith('.js')))execFileSync(pro
 for(const m of read('z/style.css').matchAll(/url\((.*?)\)/g))assert.ok(existsSync('z/'+m[1]))
 for(const m of JSON.parse(read('manifest.webmanifest')).icons)assert.ok(existsSync(m.src))
 assert.equal(createHash('sha256').update(readFileSync('z/peer.min.js')).digest('hex'),'7604d8c31bec4f134b0d15c2d80b1d095ea18af005354f439f14291fcd7b4168')
-assert.ok(statSync('z/assets/special.bin').size<1000000)
-assert.ok(!html.includes('special.bin'))
+const [lite,hd]=['special.bin','special-hd.bin'].map(name=>{
+ assert.ok(!html.includes(name))
+ const file='z/assets/'+name
+ assert.ok(statSync(file).size<1000000)
+ return readFileSync(file)
+})
+assert.deepEqual(lite.subarray(0,16),hd.subarray(0,16))
+assert.notDeepEqual(lite.subarray(16,28),hd.subarray(16,28))
+for(let q=0;q<=2;q++){
+ const group=new Three.Group(),shell=new Three.BufferGeometry()
+ shell.setAttribute('position',new Three.Float32BufferAttribute([],3))
+ shell.setIndex(new Three.BufferAttribute(new Uint16Array((q?74094:35094)*3),1))
+ addTrim(Three,group,shell,q)
+ assert.equal(shell.drawRange.count,shell.index.count-96*3)
+ const roll=addWheels(Three,group,shell,q),light=addLamps(Three,group,shell,q)
+ const wheels=group.children.find(p=>p.isInstancedMesh)
+ assert.equal(wheels.count,4)
+ const before=wheels.instanceMatrix.array.slice()
+ roll(4.1,.5)
+ assert.notDeepEqual(wheels.instanceMatrix.array,before)
+ const lamp=group.children.find(p=>p.material.uniforms?.stopLight).material.uniforms
+ light(true,true)
+ assert.equal(lamp.stopLight.value,1)
+ assert.equal(lamp.night.value,1)
+ light(false,false)
+ assert.equal(lamp.stopLight.value,0)
+ assert.equal(lamp.night.value,0)
+ let triangles=shell.drawRange.count/3
+ for(const obj of group.children){
+   const g=obj.geometry
+   for(const a of Object.values(g.attributes))assert.ok(a.array.every(Number.isFinite))
+   if(g.index)assert.ok(g.index.array.every(i=>i<g.attributes.position.count))
+   triangles+=(g.index?.count||g.attributes.position.count)*(obj.count||1)/3
+   g.dispose();obj.material.dispose()
+ }
+ assert.ok(triangles<(q?100000:50000))
+ assert.ok(group.children.length<=5)
+ console.log('Operator car quality',q,triangles,'triangles in',1+group.children.length,'draws')
+}
 assert.equal(cars.length,256)
 strSet(cars.map(c=>c.name),256)
 strSet(tracks,8)

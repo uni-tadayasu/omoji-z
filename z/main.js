@@ -59,7 +59,10 @@ function paintHome(){
  $('header [data-money]').textContent=num(P.z)
  music()
 }
-function closePop(){document.body.append(toast);pop.close();pop.replaceChildren()}
+function closePop(){
+ if($('#photoScene'))display?.mount?.()
+ document.body.append(toast);pop.close();pop.replaceChildren()
+}
 function modal(head,content,closable=true){
  toast.className=""
  if(pop.contains(toast))document.body.append(toast)
@@ -151,7 +154,7 @@ async function makeView(el,id,paint,race){
    const scene=race?m.compatRace(canvas,race,id,paint):m.compatPreview(canvas,id,paint)
    scene.render();return scene
  }
- const mod=await import('./view.js?v=520')
+ const mod=await import('./view.js?v=530')
  return mod.view(el,id,paint,key,q===3?1:q,race)
 }
 function catalog(){
@@ -177,7 +180,7 @@ async function inspect(id){
  const statsList=[[Math.round(st.top)+' km/h',st.top/4.5],[st.acc.toFixed(1),st.acc*5.2],[st.grip.toFixed(1),st.grip*6.4],[st.boost.toFixed(1)+' s',st.boost*9.5]]
  $('.showroom').innerHTML=`<div class="bet"><div><span class="kicker">${c.code}</span><h2>${c.name} ${t.star?'★'+t.star:''}</h2></div><em class="grade">${c.grade}</em></div>
  <div class="studio"><div class="view">LOADING</div></div>
- <div class="bet"><div class="row paints">${id===256?'専用カラー':paints.map((p,i)=>`<button data-act="paint:${i}" title="${paintNames[i]}" aria-label="${paintNames[i]}" class="${t.color===i?'picked':''}" style="background:${p}" ${owned?'':'disabled'}></button>`).join('')}</div><p>${owned?paintNames[t.color]&&id!==256?paintNames[t.color]:'':num(c.price)+' Z'}</p></div>
+ <div class="bet"><div class="row paints">${id===256?'専用カラー':paints.map((p,i)=>`<button data-act="paint:${i}" title="${paintNames[i]}" aria-label="${paintNames[i]}" class="${t.color===i?'picked':''}" style="background:${p}" ${owned?'':'disabled'}></button>`).join('')}</div>${id===256?`<button class="photo-expand" data-act="showcase" hidden>${icon('expand')}360° 拡大</button>`:`<p>${owned?paintNames[t.color]:num(c.price)+' Z'}</p>`}</div>
  <div class="spec">${statsList.map(([v,n],i)=>`<div><div class="bet">${attributes[i]}<b>${v}</b></div>${meter(n)}</div>`).join('')}</div>
  <div class="actions">${owned?button('equip',id===P.car?'選択中':'この車に乗る','primary',id===P.car)+button('upgradeCar','チューニング'):button('buy',num(c.price)+' Z で購入','primary',P.z<c.price)}${!owned&&P.z<c.price?'<p>あと '+num(c.price-P.z)+' Z 必要です</p>':''}</div>`
  clearView()
@@ -186,7 +189,18 @@ async function inspect(id){
    const d=await makeView(host,id,paints[t.color])
    if(serial!==i){d.dispose();return}
    display=d
+   if(id===256&&d.mount)$('.photo-expand').hidden=false
  }catch(e){host.textContent='表示できません。画質設定や接続をご確認ください。';console.warn(e)}
+}
+function openStudio(){
+ if(selected!==256||!display?.mount||pop.open)return
+ const views={hero:'全体',nose:'フロント',profile:'サイド',rear:'リア',lamp:'ライト',wheel:'ホイール'}
+ modal(`黒曜 Z <small>360° STUDIO</small>`,`<div id="photoScene" aria-label="黒曜 Z の3Dビュー"></div>
+ <div class="photoTools">
+ ${Object.entries(views).map(([k,label])=>`<button data-act="shot:${k}" aria-pressed="${k==='hero'}">${label}</button>`).join('')}
+ <button data-act="shot:out" aria-label="縮小">−</button><button data-act="shot:in" aria-label="拡大">＋</button>
+ </div><p class="photoHint">ドラッグで回転　／　ピンチ・ホイールでズーム</p>`)
+ display.mount($('#photoScene'))
 }
 function tuning(group=0){
  cat=group
@@ -245,7 +259,7 @@ function networkEvent(e){
    modal('オンライン対戦',`<div class="roomCode"><small>ROOM CODE</small><em>${safe(e.code)}</em>${button('copy','コピー')}</div><div class="line">${courses[e.course].name}<b>${e.players.length} / 4</b></div>
    ${e.players.map(p=>`<div class="line"><b>${safe(p.name)} ${p.id===e.self?'（自分）':''}</b><span>${p.id==='0'?'<small class="gold">HOST　</small>':''}${p.id===e.self?getCar().name:cars[p.car].name}</span></div>`).join('')}
    <p>${host?'部屋コードを参加者に伝えてください。':e.local?'同じブラウザの別タブから参加中です。記録と報酬はホスト側で保存します。':'ホストのスタートを待っています。'}</p><div class="actions">${button('home','退出')+ (host?button('go','レース開始','primary',e.players.length<2):'')}</div>`,false)
-   import('./view.js?v=520').catch(()=>{})
+   import('./view.js?v=530').catch(()=>{})
  }else if(e.type==='start'){match=e;startRace(e)}
  else if(e.type==='result'){onlineEnd(e.results)}
  else if(active?.online){
@@ -509,8 +523,8 @@ document.addEventListener('submit',async e=>{
  const pass=form.elements.pass.value;form.elements.pass.value='';form.querySelector('button').disabled=true
  try{
    if(!window.crypto?.subtle)throw Error('HTTPS接続が必要です')
-   const {unlock}=await import('./special.js?v=520')
-   const secret=await unlock(pass)
+   const {unlock}=await import('./special.js?v=530')
+   const secret=await unlock(pass,O.quality!==0)
    if(!form.isConnected)return
    localStorage.setItem(SPECIAL,secret);key=secret;P.garage[256]??=fresh();P.car=256;save()
    closePop();vehicles('garage');say('運営専用車をガレージに追加しました')
@@ -554,6 +568,13 @@ document.addEventListener('click',async e=>{
  case 'records':records();break
  case 'shop':vehicles('shop',P.car===256?0:P.car);break
  case 'garage':vehicles('garage');break
+ case 'showcase':openStudio();break
+ case 'shot':
+   if($('#photoScene')){
+     display.choose(v)
+     if(b.hasAttribute('aria-pressed'))$$('.photoTools [aria-pressed]').forEach(el=>el.setAttribute('aria-pressed',el===b))
+   }
+   break
  case 'inspect':inspect(n);break
  case 'paint':if(P.garage[selected]&&selected<256){build(selected).color=n;save();inspect(selected)}break
  case 'equip':if(P.garage[selected]){P.car=selected;save();home();say(getCar().name+' に乗り換えました')}break

@@ -1,34 +1,44 @@
 // This local entitlement opens only the encrypted model. It is not server authentication.
-let download, cachedKey, cachedData;
-function encrypted() {
-  return download ??= fetch(new URL('./assets/special.bin', import.meta.url))
-    .then(async response => {
-      if (!response.ok) throw Error('専用車両の読み込みに失敗しました');
-      return new Uint8Array(await response.arrayBuffer());
-    }).catch(error => {
-      download = undefined;
-      throw error;
-    });
+import {addTrim} from './special-trim.js?v=530'
+import {addWheels} from './special-wheels.js?v=530'
+import {addLamps} from './special-lamps.js?v=530'
+import {coat} from './special-finish.js?v=530'
+const downloads = new Map();
+let cachedKey, cachedData, cachedLevel;
+function encrypted(hd) {
+  if (!downloads.has(hd)) {
+    const file = hd ? './assets/special-hd.bin' : './assets/special.bin';
+    downloads.set(hd, fetch(new URL(file, import.meta.url))
+      .then(async response => {
+        if (!response.ok) throw Error('専用車両の読み込みに失敗しました');
+        return new Uint8Array(await response.arrayBuffer());
+      }).catch(error => {
+        downloads.delete(hd);
+        throw error;
+      }));
+  }
+  return downloads.get(hd);
 }
-async function decrypt(token) {
-  if (token && token === cachedKey) return cachedData;
-  const file = await encrypted();
+async function decrypt(token,hd) {
+  if (token && token === cachedKey && cachedLevel === hd) return cachedData;
+  const file = await encrypted(hd);
   const raw = Uint8Array.from(atob(token), ch => ch.charCodeAt(0));
   const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
   const data = await crypto.subtle.decrypt({name: 'AES-GCM', iv: file.subarray(16, 28)}, key, file.subarray(28));
+  cachedLevel = hd;
   cachedKey = token;
   cachedData = data;
   return data;
 }
-export async function unlock(password) {
-  const file = await encrypted();
+export async function unlock(password,hd=true) {
+  const file = await encrypted(hd);
   const input = new TextEncoder().encode(password);
   const secret = await crypto.subtle.importKey('raw', input, 'PBKDF2', false, ['deriveBits']);
   const bits = await crypto.subtle.deriveBits({
     name: 'PBKDF2', salt: file.subarray(0, 16), hash: 'SHA-256', iterations: 600000
   }, secret, 256);
   const token = btoa(String.fromCharCode(...new Uint8Array(bits)));
-  await decrypt(token);
+  await decrypt(token,hd);
   return token;
 }
 async function geometry(T, compressed) {
@@ -78,8 +88,9 @@ async function texture(T, data) {
     URL.revokeObjectURL(url);
   }
 }
-export async function specialCar(THREE, key) {
-  const data = await decrypt(key);
+export async function specialCar(THREE, key, quality=1, time) {
+  const hd = quality > 0;
+  const data = await decrypt(key,hd);
   let offset = 16;
   const [geo, map, rm, normalMap] = await Promise.all(Array.from(new Uint32Array(data, 0, 4), (size, i) => {
     const part = new Uint8Array(data, offset, size);
@@ -92,27 +103,20 @@ export async function specialCar(THREE, key) {
     roughness: 1.25, normalScale: new THREE.Vector2(.44, .44),
     emissive: 0xff0018, emissiveIntensity: .54
   });
-  // The atlas encodes near-mirror roughness on almost all the black panels.
-  // Soften their highlights while keeping the bright trim and glass distinct.
-  // Both masks reuse the existing albedo, with no extra draw or texture.
-  paint.onBeforeCompile = shader => {
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <roughnessmap_fragment>', `
-        #include <roughnessmap_fragment>
-        float trim = smoothstep(0.038, 0.24, dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)));
-        roughnessFactor = max(roughnessFactor, mix(0.45, 0.29, trim));`)
-      .replace('#include <lights_fragment_end>', `
-        #include <lights_fragment_end>
-        reflectedLight.indirectSpecular *= mix(0.27, 0.70, trim);
-        reflectedLight.directSpecular *= mix(0.59, 0.88, trim);`)
-      .replace('#include <emissivemap_fragment>',
-        'totalEmissiveRadiance *= smoothstep(.035, .55, diffuseColor.r - 1.8 * diffuseColor.g);');
-  };
+  const night = time === 'night';
+  const luminance = night ? .16 : time && time !== 'day' ? .67 : 1;
+  coat(paint,luminance);
   const car = new THREE.Group();
-  car.userData.brakes = paint;
   const body = new THREE.Mesh(geo, paint);
-  body.castShadow = true;
-  body.receiveShadow = true;
   car.add(body);
+  addTrim(THREE,car,geo,quality);
+  const wheels = addWheels(THREE,car,geo,quality);
+  const lamps = addLamps(THREE,car,geo,quality);
+  car.userData.animate = (distance,steer,brake)=>{
+    paint.emissiveIntensity=brake?2.6:.54;
+    wheels(distance,steer);
+    lamps(brake,night);
+  };
+  car.userData.animate(0,0,false);
   return car;
 }

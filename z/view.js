@@ -25,6 +25,24 @@ function shadow(car){
  const sh=new T.Mesh(new T.PlaneGeometry(3.38,6.5),new T.MeshBasicMaterial({map:soft,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}))
  sh.position.y=.028;sh.rotation.x=-Math.PI/2;car.add(sh)
 }
+function operatorShadow(car){
+ const mask=texture((ctx,w)=>{
+   ctx.scale(w/3.5,w/6.4)
+   ctx.translate(1.75,3.2)
+   function patch(x,y,rx,ry,color){
+    ctx.save();ctx.translate(x,y);ctx.scale(rx,ry)
+    const g=ctx.createRadialGradient(0,0,.16,0,0,1)
+    g.addColorStop(0,color);g.addColorStop(1,'#0000')
+    ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore()
+   }
+   patch(0,0,1.62,3.1,'#000e')
+   for(const z of [-1.56,0,1.33])patch(0,z,1.32,1.49,'#000e')
+   for(const x of [-.72,.72])for(const z of [-1.66,1.28])patch(x,z,.36,.46,'#000f')
+ },192)
+ const sh=new T.Mesh(new T.PlaneGeometry(3.5,6.4),new T.MeshBasicMaterial({map:mask,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}))
+ sh.position.y=.014;sh.rotation.x=-Math.PI/2;car.add(sh)
+ return sh
+}
 function release(node){
  const mats=new Set()
  node.traverse(o=>{o.geometry?.dispose();if(o.material)mats.add(o.material)})
@@ -33,9 +51,10 @@ function release(node){
   mat.dispose()
  }
 }
-async function prepare(id,color,key,q){
- const car=id===256?await (await import('./special.js?v=520')).specialCar(T,key):makeCar(T,id,color)
- shadow(car)
+async function prepare(id,color,key,q,race){
+ const car=id===256?await (await import('./special.js?v=530')).specialCar(T,key,q,race?.course.time):makeCar(T,id,color)
+ if(id!==256)shadow(car)
+ else if(race)car.userData.ground=operatorShadow(car)
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(40,1,.085,600)
  scene.environment=env;scene.add(car)
  const canvas=renderer.domElement
@@ -44,7 +63,8 @@ async function prepare(id,color,key,q){
    const w=canvas.clientWidth||1,h=canvas.clientHeight||1
    if(w===W&&h===H)return
    W=w;H=h;cam.aspect=w/h
-   const ratio=Math.min([.95,1.45,2][q],window.devicePixelRatio||1,Math.sqrt([680000,1480000,3300000][q]/(w*h)))
+   const preview=id===256&&!race
+   const ratio=Math.min(preview?[1,1.65,2.25][q]:[.95,1.45,2][q],Math.max(preview?[1,1.35,1.75][q]:1,window.devicePixelRatio||1),Math.sqrt([680000,1480000,3300000][q]/(w*h)))
    renderer.setSize(Math.round(w*ratio*scale),Math.round(h*ratio*scale),false)
  }
  function reduce(){if(scale>.65){scale*=.84;W=0}}
@@ -60,8 +80,9 @@ export async function view(host,id,color,key,q,race){
    const v=race?compatRace(canvas,race,id,color):compatPreview(canvas,id,color)
    v.render();return v
  }
- const world=race?await import('./world.js'):null
- const {car,scene,cam,canvas,size,reduce}=await prepare(id,color,key,q)
+ const world=race?await import('./world.js?v=530'):null
+ const studio=!race&&id===256?await import('./special-studio.js?v=530'):null
+ const {car,scene,cam,canvas,size,reduce}=await prepare(id,color,key,q,race)
  const draw=()=>{
    cam.updateProjectionMatrix()
    renderer.render(scene,cam)
@@ -73,6 +94,12 @@ export async function view(host,id,color,key,q,race){
    const sun=new T.DirectionalLight(0xfff3dc,2.4),rim=new T.DirectionalLight(0xaccfff,3.4)
    sun.position.set(3,6,-3);rim.position.set(-2,3,4)
    scene.add(sun,rim,new T.HemisphereLight(0xccddff,0x475262,1))
+   if(studio){
+     sun.position.set(-4,5,-3);sun.intensity=1.78
+     rim.position.set(2,3,4);rim.intensity=2.8
+     scene.environmentIntensity=.81
+     return studio.photoStudio(T,scene,car,cam,renderer,canvas,host,q,size,draw,release)
+   }
    let yaw=-.88,drag=0,x=0
    function render(){
      size()
@@ -126,7 +153,13 @@ export async function view(host,id,color,key,q,race){
    last=r.t;size()
    const a=place(car,r.p,r.x)
    car.rotation.y-=r.lateral*.017
-   car.rotation.z=-r.wheel*.032
+   car.rotation.z=-r.wheel*(id===256?.016:.032)
+   if(id===256){
+     car.position.y-=.023
+     car.userData.ground.rotation.y=car.rotation.z
+     car.userData.animate(r.p,r.wheel,brake)
+     landscape.setOperatorLights(brake?r.braking:0)
+   }
    if(car.userData.brakes)car.userData.brakes.emissiveIntensity=brake?2.6:.62
    for(const wheel of car.userData.wheels||[])wheel.rotation.x=-r.p/.31
    for(let i=0;i<r.ai.length;i++){

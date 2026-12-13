@@ -165,7 +165,7 @@ function roadSurface(T,course,p,noise,rho){
   const day=course.time==='day',night=course.time==='night',wet=course.wet
   return new T.ShaderMaterial({
     side:T.DoubleSide, uniforms:{
-      tex:{value:noise}, wet:{value:+wet},dark:{value:day?0:night?1:.55},
+      tex:{value:noise}, wet:{value:+wet},dark:{value:day?0:night?1:.55},operatorBrake:{value:-1},
       fogTint:{value:rgb(p[5])},density:{value:rho},
       lightTint:{value:rgb(p[7])},finish:{value:course.length},
       player:{value:new T.Vector2()},rivals:{value:Array.from({length:3},()=>new T.Vector2(0,-100))},sun:{value:.192+sin(course.id*13.47)*.75}
@@ -182,7 +182,7 @@ function roadSurface(T,course,p,noise,rho){
       varying vec3 ray;
       uniform sampler2D tex;
       uniform vec3 fogTint,lightTint;
-      uniform float density,wet,dark,finish,sun;
+      uniform float density,wet,dark,finish,sun,operatorBrake;
       uniform vec2 player,rivals[3];
       float lineAt(float v,float radius,float aa){
         return 1.-smoothstep(radius-aa,radius+aa,abs(v));
@@ -227,11 +227,24 @@ function roadSurface(T,course,p,noise,rho){
         float reflected=mix(-4.65,4.65,mod(floor(k+.5),2.));
         float band=x-mix(player.x,reflected,.32)+pebble*.4;
         base+=lightTint*wet*dark*glow*(.81+.46*pool+grain)*exp(-4.6*band*band);
-        float beam=abs(x-player.x)-.89;
+        float lateral=abs(x-player.x);
+        float beam=lateral-(operatorBrake < 0. ? .89 : .56);
         float head=exp(-.45*beam*beam-.011*(ds-9.)*(ds-9.))*smoothstep(1.8,4.3,ds);
         base+=vec3(.45,.52,.64)*dark*head;
-        float tail=exp(-4.*beam*beam-.56*(ds+2.48)*(ds+2.48));
-        base+=vec3(.71,.02,.005)*tail*dark*(wet+0.24);
+        if(operatorBrake<0.){
+          float tail=exp(-4.*beam*beam-.56*(ds+2.48)*(ds+2.48));
+          base+=vec3(.71,.02,.005)*tail*dark*(wet+0.24);
+        }else if(ds< -1.9 && ds> -8. && lateral<2.1){
+          // Broad diffuse spill near the bumper. On wet asphalt the two
+          // specular bands narrow toward the camera and break over puddles.
+          float lampPower=(.075+.22*dark+operatorBrake*(.57+.32*dark))*(.22+.78*dark);
+          float behind=-ds-2.26;
+          float spill=exp(-4.8*beam*beam-1.7*behind*behind);
+          float width=lateral-.56+.10*behind+.055*pebble+.03*grain;
+          float strip=exp(-36.*width*width-.52*(behind-1.10)*(behind-1.10));
+          float spec=strip*wet*(.20+.86*pool+.28*grain+.29*pebble);
+          base+=vec3(1.,.074,.026)*lampPower*(.51*spill+spec)*smoothstep(-.36,.08,behind);
+        }
         if(wet>.5&&d<87.){
           for(int i=0;i<3;i++){
             float dz=s-rivals[i].y;
@@ -604,5 +617,8 @@ export function createWorld(T,scene,course,sample,quality=1){
     if(scene.fog===haze)scene.fog=oldFog
     scene.remove(group)
   }
-  return {update,dispose}
+  function setOperatorLights(brake){
+    road.uniforms.operatorBrake.value=max(0,min(1,+brake||0))
+  }
+  return {update,dispose,setOperatorLights}
 }
